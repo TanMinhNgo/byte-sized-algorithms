@@ -1,0 +1,31 @@
+# Dev: docker compose up -d (chỉ db)   ·   Cả app: docker compose --profile app up -d --build
+# Mật khẩu lấy từ biến môi trường (hoặc file .env cạnh file này); mặc định "algo" chỉ dùng cho máy dev.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: algo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-algo}
+      POSTGRES_DB: algo
+    ports:
+      - "5434:5432"  # 5432/5433 trên máy này đã bị dùng
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U algo"]
+      interval: 2s
+      retries: 15
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://algo:${POSTGRES_PASSWORD:-algo}@db:5432/algo
+    ports:
+      - "8766:8765"  # 8765 để dành cho uvicorn chạy trực tiếp khi dev
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: [app]  # "docker compose up -d" vẫn chỉ bật db như trước
+
+volumes:
+  pgdata:

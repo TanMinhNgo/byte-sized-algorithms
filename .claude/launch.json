@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "app", "runtimeExecutable": "python", "runtimeArgs": ["-m", "uvicorn", "backend.main:app", "--port", "8765"], "port": 8765, "autoPort": false },
+    { "name": "web-dev", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "frontend", "run", "dev"], "port": 5173 }
+  ]
+}
