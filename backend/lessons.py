@@ -251,16 +251,16 @@ def recursion(n=5):
         frames.append(k)
         if k > 1:
             s.append(step(f"Gọi fact({k})", f"{k} > 1 nên cần fact({k - 1}) trước. fact({k}) chờ ở dưới.", 2, frames,
-                          {**span(0, len(frames) - 1, "dim"), len(frames) - 1: "cur"}))
+                          {**span(0, len(frames) - 1, "dim"), len(frames) - 1: "cur"}, ptr={"đỉnh": len(frames) - 1}))
     s.append(step("Trường hợp cơ sở", "fact(1) trả về 1 ngay, không gọi tiếp. Thiếu bước này, hàm sẽ gọi mãi không dừng.", 1, frames,
-                  {**span(0, n - 1, "dim"), n - 1: "ok"}, "Mọi hàm đệ quy cần một trường hợp cơ sở để dừng."))
+                  {**span(0, n - 1, "dim"), n - 1: "ok"}, "Mọi hàm đệ quy cần một trường hợp cơ sở để dừng.", ptr={"đỉnh": n - 1}))
     result = 1
     for k in range(2, n + 1):
         frames.pop()
         result *= k
         frames[-1] = result
         s.append(step(f"fact({k}) = {k} × {result // k} = {result}", f"fact({k - 1}) trả về {result // k}, fact({k}) nhân với {k} rồi trả về.", 2, frames,
-                      {**span(0, len(frames) - 1, "dim"), len(frames) - 1: "ok"}))
+                      {**span(0, len(frames) - 1, "dim"), len(frames) - 1: "ok"}, ptr={"đỉnh": len(frames) - 1}))
     s.append(step("Kết quả", f"{n}! = <b>{result}</b>. Có {n} lời gọi, ngăn xếp sâu {n} tầng: O(n) thời gian và bộ nhớ.", 0, frames, {0: "sorted"},
                   "Ngăn xếp quá sâu sẽ gây lỗi stack overflow."))
     return s
@@ -271,13 +271,14 @@ GRAPH_NODES = [("A", 0, 1), ("B", 1, 0), ("C", 1, 2), ("D", 2, 0), ("E", 2, 1), 
 GRAPH_EDGES = [(0, 1), (0, 2), (1, 3), (1, 4), (2, 5), (3, 6), (4, 6), (5, 7)]
 
 
-def graph_step(title, text, line, nodes, edges, visited, pending, pending_name, cur=None, note=None):
+def graph_step(title, text, line, nodes, edges, visited, pending, pending_name, cur=None, note=None, cur_name="u"):
     marks = {**{v: "swap" for v in pending}, **{v: "sorted" for v in visited}}
     if cur is not None:
         marks[cur] = "cur"
     return {"title": title, "text": text, "line": line, "note": note,
             "view": {"type": "graph", "nodes": [{"label": l, "x": x, "y": y} for l, x, y in nodes],
                      "edges": [list(e) for e in edges], "marks": marks,
+                     "pointers": {} if cur is None else {cur: cur_name},
                      "visited": list(visited), "pending": list(pending), "pendingName": pending_name}}
 
 
@@ -353,7 +354,7 @@ def tree_inorder():
     visited, path = [], []
 
     def st(title, text, line, cur=None, note=None):
-        return graph_step(title, text, line, nodes, edges, visited, path, "Ngăn xếp lời gọi", cur, note)
+        return graph_step(title, text, line, nodes, edges, visited, path, "Ngăn xếp lời gọi", cur, note, "nút")
 
     s = [st("Duyệt cây theo thứ tự giữa", "Với mỗi nút: duyệt cây con <b>trái</b>, thăm <b>nút</b>, rồi duyệt cây con <b>phải</b>.", 0)]
 
@@ -389,13 +390,13 @@ def fib_memo(n=7):
         nonlocal calls
         calls += 1
         if k < len(memo):
-            s.append(step(f"fib({k}) đã có", f"Lấy ngay bảng[{k}] = {memo[k]}, không gọi tiếp.", 2, memo, {k: "ok"}))
+            s.append(step(f"fib({k}) đã có", f"Lấy ngay bảng[{k}] = {memo[k]}, không gọi tiếp.", 2, memo, {k: "ok"}, ptr={"k": k}))
             return memo[k]
         s.append(step(f"Gọi fib({k})", f"fib({k}) chưa có trong bảng: cần fib({k - 1}) và fib({k - 2}).", 3, memo))
         v = f(k - 1) + f(k - 2)
         memo.append(v)
         s.append(step(f"Lưu fib({k}) = {v}", f"fib({k - 1}) + fib({k - 2}) = {memo[k - 1]} + {memo[k - 2]} = {v}.", 3, memo,
-                      {k - 1: "swap", k - 2: "swap", k: "cur"}))
+                      {k - 1: "swap", k - 2: "swap", k: "cur"}, ptr={"k": k}))
         return v
 
     f(n)
@@ -425,9 +426,12 @@ def coin_change(coins=(1, 2, 5), amount=11):
 
 
 def grid_step(title, text, line, cells, rows, cols, marks=None, note=None):
+    marks = marks or {}
+    # Ô đang tính có nhãn dp[r][c]; ô kết quả ('ok' ở bước cuối) có nhãn "kết quả".
+    pointers = {f"{r},{c}": f"dp[{r}][{c}]" if m == "cur" else "kết quả" for (r, c), m in marks.items() if m == "cur" or (m == "ok" and len(marks) == 1)}
     return {"title": title, "text": text, "line": line, "note": note,
             "view": {"type": "grid", "cells": [list(r) for r in cells], "rows": rows, "cols": cols,
-                     "marks": {f"{r},{c}": m for (r, c), m in (marks or {}).items()}}}
+                     "marks": {f"{r},{c}": m for (r, c), m in marks.items()}, "pointers": pointers}}
 
 
 def grid_paths(m=4, n=5):

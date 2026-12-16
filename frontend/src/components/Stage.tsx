@@ -23,12 +23,14 @@ function Label({ at, className, children }: { at: Vec3; className: string; child
 
 // Nhãn viên thuốc nối với điểm `at` bằng một dây; (dx, dy) là độ lệch từ điểm tới tâm viên thuốc trên màn hình.
 const tagWidth = (s: string) => s.length * 8 + 22
+// Trên điện thoại cả hình bị thu nhỏ nên CSS phóng nhãn to tới TAG_MAX lần quanh điểm neo; khung hình chừa sẵn chỗ cho cỡ đó.
+const TAG_MAX = 1.6
 
 function Tag({ at, dx = 0, dy = -40, hot, children }: { at: Vec3; dx?: number; dy?: number; hot?: boolean; children: string }) {
   const [x, y] = proj(...at)
   const w = tagWidth(children), cx = x + dx, cy = y + dy
   return (
-    <g className={cn('tag', hot && 'hot')}>
+    <g className={cn('tag', hot && 'hot')} style={{ transformOrigin: `${x}px ${y}px` }}>
       <line x1={x} y1={y} x2={cx} y2={cy} />
       <circle cx={x} cy={y} r="3.5" />
       <rect x={cx - w / 2} y={cy - 14} width={w} height="28" rx="7" />
@@ -38,13 +40,13 @@ function Tag({ at, dx = 0, dy = -40, hot, children }: { at: Vec3; dx?: number; d
 }
 
 function addTag(bb: ReturnType<typeof bounds>, at: Vec3, dx: number, dy: number, label: string) {
-  const [x, y] = proj(...at), w = tagWidth(label)
-  bb.add(x + dx - w / 2, y + dy - 14)
-  bb.add(x + dx + w / 2, y + dy + 14)
+  const [x, y] = proj(...at), w = tagWidth(label), s = TAG_MAX
+  bb.add(x + s * (dx - w / 2), y + s * (dy - 14))
+  bb.add(x + s * (dx + w / 2), y + s * (dy + 14))
 }
 
 type Actor = { key: string; at: [number, number]; className: string; body: ReactNode }
-type Scene = { floor: ReactNode; actors: Actor[]; viewBox: string }
+type Scene = { floor: ReactNode; actors: Actor[]; viewBox: string; overlay?: ReactNode } // overlay vẽ sau các khối
 
 const W = 46, GAP = 12, D = 46
 
@@ -136,7 +138,7 @@ function bigoScene({ n, focus, counts }: BigOView): Scene {
 // Đồ thị: mỗi đỉnh là một khối thấp đặt trên sàn theo toạ độ lưới, cạnh là đường kẻ trên sàn.
 const SP = 120, NW = 44, NH = 30
 
-function graphScene({ nodes, edges, marks }: GraphView): Scene {
+function graphScene({ nodes, edges, marks, pointers = {} }: GraphView): Scene {
   const bb = bounds()
   const pos = nodes.map(n => [n.x * SP, n.y * SP] as const)
   const xs = pos.map(p => p[0]), ys = pos.map(p => p[1])
@@ -168,13 +170,18 @@ function graphScene({ nodes, edges, marks }: GraphView): Scene {
       ),
     }
   })
-  return { floor, actors, viewBox: bb.viewBox() }
+  const overlay = Object.entries(pointers).map(([i, label]) => {
+    const at: Vec3 = [pos[+i][0] + NW / 2, pos[+i][1] + NW / 2, NH] // giữa mặt trên của đỉnh
+    addTag(bb, at, 0, -60, label)
+    return <Tag key={`p${i}`} at={at} dy={-60} hot>{label}</Tag>
+  })
+  return { floor, actors, viewBox: bb.viewBox(), overlay }
 }
 
 // Bảng quy hoạch động: mỗi ô đã tính là một khối, cao theo giá trị; ô chưa tính để trống trên sàn.
 const CW = 50, CG = 8
 
-function gridScene({ cells, rows, cols, marks }: GridView): Scene {
+function gridScene({ cells, rows, cols, marks, pointers = {} }: GridView): Scene {
   const bb = bounds()
   const max = Math.max(1, ...cells.flat().map(v => v ?? 0))
   const w = cols.length * (CW + CG) - CG, d = rows.length * (CW + CG) - CG
@@ -191,9 +198,10 @@ function gridScene({ cells, rows, cols, marks }: GridView): Scene {
       {rows.map((l, r) => <Label key={`r${r}`} at={[w + 9, at(r) + CW / 2, 0]} className="idx dark">{l}</Label>)}
     </g>
   )
+  const height = (v: number | null) => (v === null ? 0 : 10 + (v / max) * 28) // thấp để khối phía trước không che số của khối phía sau
   const actors = cells.flatMap((row, r) => row.flatMap((v, c): Actor[] => {
     if (v === null) return []
-    const h = 10 + (v / max) * 28 // thấp để khối phía trước không che số của khối phía sau
+    const h = height(v)
     bb.addBox(at(c), at(r), 0, CW, CW, h)
     return [{
       key: `g${r}-${c}`,
@@ -207,7 +215,13 @@ function gridScene({ cells, rows, cols, marks }: GridView): Scene {
       ),
     }]
   }))
-  return { floor, actors, viewBox: bb.viewBox() }
+  const overlay = Object.entries(pointers).map(([key, label]) => {
+    const [r, c] = key.split(',').map(Number)
+    const anchor: Vec3 = [at(c) + CW / 2, at(r) + CW / 2, height(cells[r][c])]
+    addTag(bb, anchor, 0, -60, label)
+    return <Tag key={`p${key}`} at={anchor} dy={-60} hot>{label}</Tag>
+  })
+  return { floor, actors, viewBox: bb.viewBox(), overlay }
 }
 
 const LIFT = 140
@@ -235,7 +249,7 @@ function ActorG({ x, y, index, className, children }: { x: number; y: number; in
 }
 
 export default function Stage({ view }: { view: View }) {
-  const { floor, actors, viewBox } = view.type === 'bigo' ? bigoScene(view) : view.type === 'graph' ? graphScene(view) : view.type === 'grid' ? gridScene(view) : barsScene(view)
+  const { floor, actors, viewBox, overlay } = view.type === 'bigo' ? bigoScene(view) : view.type === 'graph' ? graphScene(view) : view.type === 'grid' ? gridScene(view) : barsScene(view)
   return (
     <svg className="iso block size-full overflow-visible" viewBox={viewBox} role="img" aria-label="Minh hoạ bước hiện tại">
       <defs>
@@ -250,6 +264,7 @@ export default function Stage({ view }: { view: View }) {
           <ActorG key={key} x={x} y={y} index={i} className={className}>{body}</ActorG>
         ))}
       </AnimatePresence>
+      {overlay}
     </svg>
   )
 }

@@ -25,6 +25,7 @@ export const GraphView = z.object({
   visited: z.array(z.number()),
   pending: z.array(z.number()),
   pendingName: z.string(),
+  pointers: z.record(z.string(), z.string()).optional(), // đỉnh → tên (u, nút)
 })
 
 export const GridView = z.object({
@@ -33,6 +34,7 @@ export const GridView = z.object({
   rows: z.array(z.string()),
   cols: z.array(z.string()),
   marks: z.record(z.string(), Mark), // key "hàng,cột"
+  pointers: z.record(z.string(), z.string()).optional(), // "hàng,cột" → tên (dp[i][j], kết quả)
 })
 
 export const View = z.discriminatedUnion('type', [BarsView, BigOView, GraphView, GridView])

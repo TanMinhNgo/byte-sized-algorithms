@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Menu, Search } from 'lucide-react'
+import { Menu, Moon, Search, Sun } from 'lucide-react'
 import { useLesson, useLessons, useMarkDone, useProgress } from './api'
 import type { LessonSummary } from './contracts'
 import { groupLessons, pad2 } from './lib/lessons'
@@ -28,7 +28,8 @@ function Logo() {
 }
 
 function TopBar() {
-  const { search, setSearch, menuOpen, setMenuOpen } = useUi()
+  const { search, setSearch, menuOpen, setMenuOpen, theme, toggleTheme } = useUi()
+  useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
   return (
     <header className="sticky top-0 z-20 flex h-[62px] items-center gap-3 border-b border-line bg-page px-5">
       <IconButton className="xl:hidden" onClick={() => setMenuOpen(!menuOpen)} aria-label="Danh sách bài học"><Menu size={18} /></IconButton>
@@ -40,6 +41,9 @@ function TopBar() {
         <input type="search" placeholder="Tìm bài học..." value={search} onChange={e => setSearch(e.target.value)}
           aria-label="Tìm bài học" className="min-w-0 flex-1 bg-transparent text-ink outline-none" />
       </label>
+      <IconButton onClick={toggleTheme} aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}>
+        {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+      </IconButton>
     </header>
   )
 }

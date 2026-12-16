@@ -48,6 +48,34 @@
   @keyframes page-from-left { from { opacity: 0; transform: translateX(-30px); } }
 }
 
+/* Giao diện sáng: chỉ đổi các biến màu; khối isometric và nhãn giữ màu như cũ. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-page: #f4f2ee;
+  --color-paper: #ffffff;
+  --color-raised: #faf9f6;
+  --color-sunk: #eeebe5;
+  --color-stage: #e7e4dd;
+  --color-line: #e2ded6;
+  --color-line-strong: #cfcac0;
+  --color-grid: #d8d4cb;
+  --color-ink: #1d1e21;
+  --color-ink-2: #45474d;
+  --color-ink-3: #6f7177;
+  --color-ink-4: #9a9ca1;
+  --color-coral-300: #f0a894;
+  --color-coral-200: #f8cfc4;
+  --color-coral-100: #fbe3dc;
+  --color-coral-50: #fdf1ed;
+  --color-coral-ink: #b2432b;
+  --color-code: #f7f5f1;
+  --color-code-fg: #2a2b2f;
+  --color-code-gutter: #9a9ca1;
+  --color-code-kw: #c4502f;
+  --shadow-card: 0 1px 0 #ffffff inset, 0 8px 20px -14px #0000004d;
+  --shadow-ctl: 0 1px 2px #0000001a;
+}
+
 @layer base {
   :root { color-scheme: dark; }
   body { @apply bg-page font-sans text-[15px] text-ink antialiased; }
@@ -96,6 +124,8 @@
   .iso .tag circle { fill: #f2f0eb; stroke: #0f1012; stroke-width: 1.2; }
   .iso :is(.tag.hot, .pedestal.cur .tag) rect { fill: #dd684f; stroke: #f6ab98; }
   .iso .tag.hot text { fill: #fff; }
+  .iso .tag { transform-box: view-box; }
+  @media (max-width: 767px) { .iso .tag { scale: 1.6; } } /* = TAG_MAX trong Stage.tsx */
 
   /* Đường nối giữa các chấm bước */
   .step-link + .step-link::before {
