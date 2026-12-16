@@ -86,33 +86,38 @@ function barsScene({ a, marks, pointers = {} }: BarsView): Scene {
 }
 
 const BIGO = ['O(1)', 'O(log n)', 'O(n)', 'O(n²)']
-const CUBE = 20, BG = 6, PH = 28
+const CUBE = 20, BG = 7, PH = 44
 
 // Mỗi bước là một khối nhỏ trên bệ: O(n²) với n = 8 là lưới 8 × 8 = 64 khối.
-// Bệ xếp bậc thang lùi về sau; bệ xa vẽ trước, khối trên bệ vẽ từ sau ra trước để khối gần che khối xa.
+// Bệ (mặt trước tối ghi tên, mặt phải sọc) xếp bậc thang lùi về sau; bệ xa vẽ trước,
+// khối trên bệ vẽ từ sau ra trước để khối gần che khối xa.
 function bigoScene({ n, focus, counts }: BigOView): Scene {
   const bb = bounds()
   const actors: Actor[] = []
   const slot = CUBE + BG
-  const shape = counts.map((c, i) => (i === 3 ? [n, n] : [Math.max(c, 2), 1]))
+  // Tối thiểu 3 ô để tên "O(log n)" nằm gọn trên mặt trước.
+  const shape = counts.map((c, i) => (i === 3 ? [n, n] : [Math.max(c, 3), 1]))
   const fronts = [0] // fronts[i] = mép trước (y) của bệ i, mỗi bệ lùi sau bệ trước nó
-  for (let i = 1; i < 4; i++) fronts.push(fronts[i - 1] - (shape[i - 1][1] * slot + BG) - 34) // đủ xa để các nhãn không chồng nhau
+  for (let i = 1; i < 4; i++) fronts.push(fronts[i - 1] - (shape[i - 1][1] * slot + BG) - 40) // đủ xa để khối bệ trước không che tên bệ sau
+  let nAnchor: Vec3 = [0, 0, 0]
   for (let i = 3; i >= 0; i--) {
     const [cols, rows] = shape[i]
     const w = cols * slot + BG, d = rows * slot + BG, y = fronts[i] - d
-    const cls = cn('cell', focus != null && focus !== i && 'dim', focus === i && 'cur')
-    const label = `${BIGO[i]} · ${counts[i]} bước` // tên nằm trong nhãn ở mặt phải: khối bệ trước không che được
+    const dim = focus != null && focus !== i
+    const label = `${counts[i]} bước`
     const tagAt: Vec3 = [w, d / 2, PH / 2]
     bb.addBox(0, y, 0, w, d, PH)
-    addTag(bb, [tagAt[0], y + tagAt[1], tagAt[2]], 30 + tagWidth(label) / 2, 18, label)
+    addTag(bb, [w, y + d / 2, PH / 2], 26 + tagWidth(label) / 2, 0, label)
+    if (i === 3) nAnchor = [w / 2, y + d / 2, PH]
     actors.push({
       key: `p${i}`,
       at: proj(0, y, 0),
-      className: cn(cls, 'pedestal'),
+      className: cn('cell pedestal', dim && 'dim'), // bệ giữ màu; chỉ khối và nhãn đổi màu khi được chọn
       body: (
         <>
           <Box w={w} d={d} h={PH} />
-          <Tag at={tagAt} dx={30 + tagWidth(label) / 2} dy={18}>{label}</Tag>
+          <Label at={[6, d, 9]} className="name">{BIGO[i]}</Label>
+          <Tag at={tagAt} dx={26 + tagWidth(label) / 2} dy={0} hot={focus === i}>{label}</Tag>
         </>
       ),
     })
@@ -121,18 +126,13 @@ function bigoScene({ n, focus, counts }: BigOView): Scene {
     for (const [c, r, k] of cubes) {
       const cx = BG + c * slot, cy = y + BG + r * slot
       bb.addBox(cx, cy, PH, CUBE, CUBE, CUBE)
-      actors.push({ key: `c${i}-${k}`, at: proj(cx, cy, PH), className: cn(cls, 'cube'), body: <Box w={CUBE} d={CUBE} h={CUBE} /> })
+      actors.push({ key: `c${i}-${k}`, at: proj(cx, cy, PH), className: cn('cell cube', dim && 'dim', focus === i && 'cur'), body: <Box w={CUBE} d={CUBE} h={CUBE} /> })
     }
   }
-  const cx = (bb.b.x0 + bb.b.x1) / 2, top = bb.b.y0 - 30
-  bb.add(cx, top - 16)
-  const floor = (
-    <motion.g key={`n${n}`} className="tag hot" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <rect x={cx - 42} y={top - 15} width="84" height="30" rx="7" />
-      <text x={cx} y={top + 5}>n = {n}</text>
-    </motion.g>
-  )
-  return { floor, actors, viewBox: bb.viewBox() }
+  // Nhãn n nối dây xuống giữa mặt trên bệ O(n²), nằm trên mọi khối.
+  addTag(bb, nAnchor, 0, -110, `n = ${n}`)
+  const overlay = <Tag key={`n${n}`} at={nAnchor} dy={-110} hot>{`n = ${n}`}</Tag>
+  return { floor: null, actors, viewBox: bb.viewBox(), overlay }
 }
 
 // Đồ thị: mỗi đỉnh là một khối thấp đặt trên sàn theo toạ độ lưới, cạnh là đường kẻ trên sàn.

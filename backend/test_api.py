@@ -46,7 +46,7 @@ def test_progress_roundtrip_and_validation(client):
 
 
 def test_custom_data_sorts(client):
-    for lid in ("bubble-sort", "selection-sort", "insertion-sort", "merge-sort", "quick-sort"):
+    for lid in ("bubble-sort", "selection-sort", "insertion-sort", "merge-sort", "quick-sort", "heap-sort", "counting-sort"):
         res = client.get(f"/api/lessons/{lid}", params={"data": "9, 1,5,5,2"}).json()
         assert res["inputs"] == {"data": [9, 1, 5, 5, 2]}
         assert res["steps"][-1]["view"]["a"] == [1, 2, 5, 5, 9], lid
@@ -91,6 +91,18 @@ def test_pointers():
     assert step("t", "x", 0, [1, 2], ptr={"lo": 0, "hi": 0, "bỏ": 5})["view"]["pointers"] == {0: "lo, hi"}  # gộp tên, bỏ chỉ số ngoài mảng
     first = binary_search()[1]["view"]["pointers"]
     assert sorted(first.values()) == ["hi", "lo", "mid"]
+
+
+def test_array_lessons(client):
+    get = lambda lid, **p: client.get(f"/api/lessons/{lid}", params=p).json()["steps"]
+    assert get("two-pointers", data="1,2,4,7,11", target=13)[-1]["view"]["pointers"] == {"1": "lo", "4": "hi"}  # 2 + 11
+    assert get("two-pointers", data="1,2", target=9)[-1]["title"] == "Không có cặp nào"
+    assert "<b>11</b>" in get("sliding-window")[-1]["text"]  # 3 + 2 + 6
+    assert "<b>27</b>" in get("prefix-sums")[-1]["text"]  # 4 + 1 + 5 + 9 + 2 + 6
+    assert get("max-subarray")[-1]["view"]["pointers"] == {"3": "đầu", "4": "cuối"}  # 9 - 5, 7 - 5
+    for data in ("5,2,8,1,9,3,7,4", "9,8,7,6,5", "4,4,1"):
+        nums = sorted(map(int, data.split(",")))
+        assert f"<b>{nums[(len(nums) + 1) // 2 - 1]}</b>" in get("quickselect", data=data)[-1]["text"], data
 
 
 def test_recursion_result():

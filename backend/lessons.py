@@ -482,6 +482,164 @@ def edit_distance(a="SACH", b="SANG"):
     return s
 
 
+def two_pointers(data=(1, 3, 4, 6, 8, 11, 15), target=14):
+    a, x = sorted(data), target
+    s = [step("Hai con trỏ", f"Tìm hai số có tổng <b>{x}</b> trong mảng đã sắp xếp. Đặt một con trỏ ở đầu, một ở cuối rồi khép dần vào giữa.", 0, a,
+              ptr={"lo": 0, "hi": len(a) - 1})]
+    lo, hi = 0, len(a) - 1
+    while lo < hi:
+        total = a[lo] + a[hi]
+        s.append(step(f"{a[lo]} + {a[hi]} = {total}", f"So với {x}.", 2, a, {**span(0, lo, "dim"), **span(hi + 1, len(a), "dim"), lo: "cur", hi: "cur"},
+                      ptr={"lo": lo, "hi": hi}))
+        if total == x:
+            s.append(step("Tìm thấy!", f"a[{lo}] + a[{hi}] = {x}. Mỗi bước loại được một số, nên chỉ cần O(n) thay vì thử mọi cặp O(n²).", 3, a, {lo: "ok", hi: "ok"},
+                          ptr={"lo": lo, "hi": hi}))
+            return s
+        if total < x:
+            lo += 1
+            s.append(step("Tổng nhỏ quá: tăng lo", f"Muốn tổng lớn hơn thì bỏ số nhỏ nhất. lo = {lo}.", 4, a, {**span(0, lo, "dim"), **span(hi + 1, len(a), "dim")}, ptr={"lo": lo, "hi": hi}))
+        else:
+            hi -= 1
+            s.append(step("Tổng lớn quá: giảm hi", f"Muốn tổng nhỏ hơn thì bỏ số lớn nhất. hi = {hi}.", 5, a, {**span(0, lo, "dim"), **span(hi + 1, len(a), "dim")}, ptr={"lo": lo, "hi": hi}))
+    s.append(step("Không có cặp nào", "Hai con trỏ gặp nhau mà chưa tìm thấy.", 6, a, span(0, len(a), "dim")))
+    return s
+
+
+def sliding_window(data=(2, 1, 5, 1, 3, 2, 6, 1), k=3):
+    a = list(data)
+    k = min(k, len(a))
+    win = sum(a[:k])
+    best, best_at = win, 0
+    s = [step(f"Cửa sổ {k} phần tử", f"Tìm {k} số liền nhau có tổng lớn nhất. Tính tổng cửa sổ đầu tiên: <b>{win}</b>.", 1, a, span(0, k, "cur"),
+              ptr={"trái": 0, "phải": k - 1})]
+    for r in range(k, len(a)):
+        l = r - k + 1
+        win += a[r] - a[l - 1]
+        if win > best:
+            best, best_at = win, l
+        s.append(step(f"Trượt sang phải: tổng = {win}", f"Thêm a[{r}] = {a[r]}, bỏ a[{l - 1}] = {a[l - 1]}. Không cần cộng lại cả cửa sổ. Lớn nhất đến giờ: {best}.", 3, a,
+                      {**span(l, r + 1, "cur"), l - 1: "dim"}, ptr={"trái": l, "phải": r}))
+    s.append(step("Kết quả", f"Tổng lớn nhất là <b>{best}</b>, từ vị trí {best_at}. Mỗi phần tử vào và ra cửa sổ đúng một lần: O(n).", 4, a,
+                  span(best_at, best_at + k, "ok"), ptr={"trái": best_at, "phải": best_at + k - 1}))
+    return s
+
+
+def prefix_sums(data=(3, 1, 4, 1, 5, 9, 2, 6)):
+    a, p = list(data), [0]
+    s = [step("Tổng tiền tố", f"Mảng gốc: {', '.join(map(str, a))}. Dựng bảng P với P[i] = tổng i số đầu tiên. P[0] = 0.", 1, p, {0: "sorted"})]
+    for i, v in enumerate(a):
+        p.append(p[-1] + v)
+        s.append(step(f"P[{i + 1}] = {p[i]} + {v} = {p[i + 1]}", f"Cộng thêm a[{i}] vào tổng trước đó.", 3, p, {i: "swap", i + 1: "cur"}, ptr={"i": i + 1}))
+    l, r = min(2, len(a) - 1), len(a) - 1
+    s.append(step(f"Tổng a[{l}..{r}] = P[{r + 1}] − P[{l}]", f"= {p[r + 1]} − {p[l]} = <b>{p[r + 1] - p[l]}</b>. Một phép trừ thay vì cộng {r - l + 1} số.", 5, p,
+                  {l: "ok", r + 1: "ok"}, "Dựng bảng tốn O(n) một lần, sau đó mỗi câu hỏi tổng đoạn chỉ O(1).", ptr={"l": l, "r+1": r + 1}))
+    return s
+
+
+def max_subarray(data=(3, 8, 1, 9, 7, 2, 1, 6)):
+    # Số dương hết thì đáp án là cả mảng; vì vậy trừ đi một ngưỡng để có số âm (mảng nhập vào chỉ có 1–99).
+    base = round(sum(data) / len(data))
+    a = [v - base for v in data]
+    s = [step("Dãy con có tổng lớn nhất", f"Lấy mỗi số trừ đi {base} (trung bình) để có cả số âm: {', '.join(map(str, a))}. Tìm đoạn liền nhau có tổng lớn nhất.", 0, data,
+              note="Cột vẫn vẽ số gốc; giá trị đã trừ nằm trong lời giải thích.")]
+    cur = best = a[0]
+    start = best_l = best_r = 0
+    for i in range(1, len(a)):
+        if cur < 0:
+            cur, start = a[i], i
+            why = f"Tổng trước đó âm nên bỏ đi, bắt đầu lại từ a[{i}]"
+        else:
+            cur += a[i]
+            why = f"Nối a[{i}] = {a[i]} vào đoạn đang có"
+        if cur > best:
+            best, best_l, best_r = cur, start, i
+        s.append(step(f"Tổng đang có = {cur}", f"{why}. Lớn nhất đến giờ: {best}.", 3, data,
+                      span(start, i + 1, "cur"),
+                      ptr={"đầu": start, "i": i}))
+    s.append(step("Kết quả", f"Đoạn a[{best_l}..{best_r}] có tổng lớn nhất <b>{best}</b>. Chỉ duyệt một lần: O(n) (thuật toán Kadane).", 4, data,
+                  span(best_l, best_r + 1, "ok"), ptr={"đầu": best_l, "cuối": best_r}))
+    return s
+
+
+def heap_sort(data=SAMPLE):
+    a, n = list(data), len(data)
+    s = [step("Ý tưởng", "Xếp mảng thành <b>đống max</b> (cha luôn ≥ hai con: con của i là 2i+1 và 2i+2), rồi lặp lại: đưa gốc (lớn nhất) về cuối.", 0, a)]
+
+    def sift(i, size, line):
+        while True:
+            l, r, big = 2 * i + 1, 2 * i + 2, i
+            if l < size and a[l] > a[big]:
+                big = l
+            if r < size and a[r] > a[big]:
+                big = r
+            done = span(size, n, "sorted")
+            if big == i:
+                return
+            a[i], a[big] = a[big], a[i]
+            s.append(step(f"Đẩy {a[big]} xuống", f"Con {a[i]} lớn hơn cha nên đổi chỗ vị trí {i} và {big}.", line, a, {**done, i: "swap", big: "swap"},
+                          ptr={"cha": i, "con": big}))
+            i = big
+
+    for i in range(n // 2 - 1, -1, -1):
+        s.append(step(f"Vun đống tại {i}", f"Kiểm tra a[{i}] = {a[i]} với các con.", 2, a, {i: "cur"}, ptr={"cha": i}))
+        sift(i, n, 2)
+    s.append(step("Đã là đống max", f"Gốc a[0] = {a[0]} là số lớn nhất.", 2, a, {0: "ok"}, ptr={"gốc": 0}))
+    for end in range(n - 1, 0, -1):
+        a[0], a[end] = a[end], a[0]
+        s.append(step(f"Đưa {a[end]} về cuối", f"Đổi gốc với vị trí {end}. Phần từ {end} trở đi đã đúng chỗ.", 4, a, {**span(end, n, "sorted"), 0: "swap"},
+                      ptr={"gốc": 0, "cuối": end}))
+        sift(0, end, 5)
+    s.append(step("Hoàn tất", "Vun đống O(n), rồi n lần lấy gốc, mỗi lần O(log n): O(n log n), không cần thêm bộ nhớ.", 0, a, span(0, n, "sorted")))
+    return s
+
+
+def counting_sort(data=(4, 2, 7, 2, 5, 4, 2, 9)):
+    a = list(data)
+    counts = {}
+    s = [step("Đếm thay vì so sánh", "Đếm mỗi giá trị xuất hiện bao nhiêu lần, rồi viết lại theo thứ tự tăng dần. Không có phép so sánh nào.", 0, a)]
+    for i, v in enumerate(a):
+        counts[v] = counts.get(v, 0) + 1
+        s.append(step(f"Đếm {v}: {counts[v]} lần", f"Bảng đếm: {', '.join(f'{k}×{c}' for k, c in sorted(counts.items()))}.", 2, a, {**span(0, i, "dim"), i: "cur"}, ptr={"i": i}))
+    out = []
+    for v in sorted(counts):
+        out.extend([v] * counts[v])
+        s.append(step(f"Viết {counts[v]} số {v}", f"Đi qua bảng đếm theo giá trị tăng dần.", 4, out, span(len(out) - counts[v], len(out), "cur")))
+    s.append(step("Hoàn tất", "O(n + k), với k là khoảng giá trị. Nhanh hơn O(n log n) khi k nhỏ.", 0, out, span(0, len(out), "sorted"),
+                  "Với giá trị lớn và thưa (ví dụ số điện thoại), bảng đếm quá to: khi đó dùng radix sort, đếm từng chữ số."))
+    return s
+
+
+def quickselect(data=SAMPLE):
+    a, n = list(data), len(data)
+    k = (n + 1) // 2  # tìm trung vị: số nhỏ thứ k
+    s = [step("Tìm số nhỏ thứ k", f"Tìm số nhỏ thứ <b>{k}</b> (trung vị) mà không sắp xếp cả mảng. Giống Quick Sort nhưng chỉ đi tiếp vào <b>một</b> bên.", 0, a)]
+    lo, hi = 0, n - 1
+    while True:
+        out = {i: "dim" for i in range(n) if not lo <= i <= hi}
+        if lo == hi:
+            break
+        pivot, i = a[hi], lo
+        s.append(step(f"Chốt = {pivot}", f"Phân hoạch đoạn [{lo}..{hi}] quanh chốt.", 2, a, {**out, hi: "ok"}, ptr={"chốt": hi}))
+        for j in range(lo, hi):
+            if a[j] < pivot:
+                a[i], a[j] = a[j], a[i]
+                i += 1
+        a[i], a[hi] = a[hi], a[i]
+        s.append(step(f"Chốt {pivot} về vị trí {i}", f"Bên trái chốt có {i - lo} số nhỏ hơn. Cần vị trí {k - 1}.", 3, a, {**out, i: "sorted"}, ptr={"chốt": i, "cần": k - 1}))
+        if i == k - 1:
+            lo = hi = i
+            break
+        if k - 1 < i:
+            hi = i - 1
+            why = "Vị trí cần tìm nằm bên trái: bỏ cả nửa phải."
+        else:
+            lo = i + 1
+            why = "Vị trí cần tìm nằm bên phải: bỏ cả nửa trái."
+        s.append(step("Chỉ giữ một bên", why, 4, a, {i: "dim" for i in range(n) if not lo <= i <= hi}, ptr={"cần": k - 1}))
+    s.append(step("Tìm thấy!", f"Số nhỏ thứ {k} là <b>{a[k - 1]}</b>. Mỗi lượt bỏ khoảng một nửa: trung bình O(n).", 5, a, {k - 1: "ok"}, ptr={"cần": k - 1}))
+    return s
+
+
 LESSONS = [
     {"id": "big-o", "group": "Nền tảng", "title": "Big-O Notation", "tag": "Khái niệm", "steps": big_o, "inputs": {}, "code": [
         "first(a):", "  return a[0]", "",
@@ -490,11 +648,24 @@ LESSONS = [
         "any_pair(a):", "  for mỗi phần tử i trong a:", "    for mỗi phần tử j trong a:", "      so sánh i và j"]},
     {"id": "recursion", "group": "Nền tảng", "title": "Đệ quy", "tag": "Đệ quy", "steps": recursion, "inputs": {}, "code": [
         "fact(n):", "  if n == 1: return 1", "  return n × fact(n - 1)"]},
+    {"id": "two-pointers", "group": "Mảng và chuỗi", "title": "Hai con trỏ", "tag": "Hai con trỏ", "steps": two_pointers, "inputs": {"data": [1, 3, 4, 6, 8, 11, 15], "target": 14}, "code": [
+        "pair_sum(a, x):", "  lo = 0, hi = n-1", "  while lo < hi:", "    if a[lo] + a[hi] == x: return (lo, hi)",
+        "    if a[lo] + a[hi] < x: lo = lo + 1", "    else: hi = hi - 1", "  return không có"]},
+    {"id": "sliding-window", "group": "Mảng và chuỗi", "title": "Cửa sổ trượt", "tag": "Cửa sổ trượt", "steps": sliding_window, "inputs": {"data": [2, 1, 5, 1, 3, 2, 6, 1]}, "code": [
+        "max_window(a, k):", "  tổng = a[0] + … + a[k-1]", "  for r từ k đến n-1:", "    tổng = tổng + a[r] - a[r-k]", "  return tổng lớn nhất đã gặp"]},
+    {"id": "prefix-sums", "group": "Mảng và chuỗi", "title": "Tổng tiền tố", "tag": "Tổng tiền tố", "steps": prefix_sums, "inputs": {"data": [3, 1, 4, 1, 5, 9, 2, 6]}, "code": [
+        "prefix(a):", "  P[0] = 0", "  for i từ 0 đến n-1:", "    P[i+1] = P[i] + a[i]", "", "  tổng a[l..r] = P[r+1] - P[l]"]},
+    {"id": "max-subarray", "group": "Mảng và chuỗi", "title": "Dãy con tổng lớn nhất", "tag": "Kadane", "steps": max_subarray, "inputs": {"data": [3, 8, 1, 9, 7, 2, 1, 6]}, "code": [
+        "kadane(a):", "  cur = best = a[0]", "  for i từ 1 đến n-1:", "    cur = a[i] nếu cur < 0, ngược lại cur + a[i]; best = max(best, cur)",
+        "  return best"]},
     {"id": "linear-search", "group": "Tìm kiếm", "title": "Tìm kiếm tuyến tính", "tag": "Tuyến tính", "steps": linear_search, "inputs": {"data": SAMPLE, "target": 9}, "code": [
         "linear_search(a, x):", "  for i từ 0 đến n-1:", "    if a[i] == x: return i", "  return -1"]},
     {"id": "binary-search", "group": "Tìm kiếm", "title": "Tìm kiếm nhị phân", "tag": "Nhị phân", "steps": binary_search, "inputs": {"data": [1, 3, 4, 7, 9, 12, 15, 18, 21, 25], "target": 15}, "code": [
         "binary_search(a, x):", "  lo = 0, hi = n-1", "  while lo <= hi:", "    mid = (lo + hi) / 2",
         "    if a[mid] == x: return mid", "    if a[mid] < x: lo = mid + 1", "    else: hi = mid - 1", "  return -1"]},
+    {"id": "quickselect", "group": "Tìm kiếm", "title": "Quickselect", "tag": "Quickselect", "steps": quickselect, "inputs": {"data": SAMPLE}, "code": [
+        "quickselect(a, k):", "  lo = 0, hi = n-1", "  p = partition(a, lo, hi)", "  if p == k-1: return a[p]",
+        "  thu hẹp về [lo, p-1] hoặc [p+1, hi], lặp lại", "  return a[k-1]"]},
     {"id": "bubble-sort", "group": "Sắp xếp", "title": "Bubble Sort", "tag": "Bubble sort", "steps": bubble_sort, "inputs": {"data": SAMPLE}, "code": [
         "bubble_sort(a):", "  for i từ 0 đến n-2:", "    for j từ 0 đến n-2-i:", "      if a[j] > a[j+1]:", "        đổi chỗ a[j], a[j+1]"]},
     {"id": "selection-sort", "group": "Sắp xếp", "title": "Selection Sort", "tag": "Selection sort", "steps": selection_sort, "inputs": {"data": SAMPLE}, "code": [
@@ -511,6 +682,12 @@ LESSONS = [
         "quick_sort(a, lo, hi):", "  if lo >= hi: return", "  p = partition(a, lo, hi)", "  quick_sort(a, lo, p-1)",
         "  quick_sort(a, p+1, hi)", "", "partition(a, lo, hi):", "  pivot = a[hi], i = lo", "  for j từ lo đến hi-1:",
         "    if a[j] < pivot: đổi chỗ a[i], a[j]; i = i + 1", "  đổi chỗ a[i], a[hi]; return i"]},
+    {"id": "heap-sort", "group": "Sắp xếp", "title": "Heap Sort", "tag": "Heap sort", "steps": heap_sort, "inputs": {"data": SAMPLE}, "code": [
+        "heap_sort(a):", "  # vun đống max", "  for i từ n/2-1 về 0: đẩy_xuống(a, i, n)", "  # lấy dần số lớn nhất",
+        "  for end từ n-1 về 1: đổi chỗ a[0], a[end]", "    đẩy_xuống(a, 0, end)"]},
+    {"id": "counting-sort", "group": "Sắp xếp", "title": "Counting Sort", "tag": "Counting sort", "steps": counting_sort, "inputs": {"data": [4, 2, 7, 2, 5, 4, 2, 9]}, "code": [
+        "counting_sort(a):", "  đếm = bảng rỗng", "  for x trong a: đếm[x] = đếm[x] + 1", "  kết quả = []",
+        "  for v tăng dần: thêm đếm[v] lần số v"]},
     {"id": "stack", "group": "Cấu trúc dữ liệu", "title": "Ngăn xếp (Stack)", "tag": "Stack", "steps": stack, "inputs": {"data": [4, 7, 2, 9]}, "code": [
         "push(x):", "  đặt x lên đỉnh", "pop():", "  lấy ra phần tử ở đỉnh"]},
     {"id": "queue", "group": "Cấu trúc dữ liệu", "title": "Hàng đợi (Queue)", "tag": "Queue", "steps": queue, "inputs": {"data": [4, 7, 2, 9]}, "code": [

@@ -118,6 +118,12 @@
   .iso .cell.sorted .f-top { fill: #eac8bb; }
   .iso .cell.sorted .f-left { fill: #eed6cc; }
   .iso .cell.dim { opacity: .28; }
+  /* Bệ Big-O: mặt trước tối ghi tên chữ sáng; khi bài đang nói về loại khác thì bệ chuyển sang màu kem nhạt */
+  .iso .pedestal .f-left { fill: #26282d; }
+  .iso .pedestal .name { font-size: 13.5px; font-weight: 800; fill: #f2f0eb; text-anchor: start; }
+  .iso .cell.dim:is(.pedestal, .cube) { opacity: 1; }
+  .iso .pedestal.dim .f-left { fill: #d6d2ca; }
+  .iso .pedestal.dim .name { fill: #282a2f; }
   .iso .tag rect { fill: #1c1d21; stroke: #868990; stroke-width: 1.2; }
   .iso .tag text { fill: #f2f0eb; font-size: 13.5px; font-weight: 700; }
   .iso .tag line { stroke: #868990; stroke-width: 1.4; }

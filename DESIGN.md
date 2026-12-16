@@ -17,6 +17,8 @@ Web học thuật toán bằng hình ảnh, đi từng bước. Lấy cảm hứ
 | F8 | Đồ thị và cây: BFS, DFS, duyệt cây | 4 ✅ |
 | F9 | Luyện tập: câu hỏi "bước tiếp theo là gì?" | 5 ✅ |
 | F10 | Quy hoạch động: Fibonacci ghi nhớ, đổi tiền, đường đi trên lưới, khoảng cách chỉnh sửa | 7 ✅ |
+| F11 | Mảng và chuỗi (hai con trỏ, cửa sổ trượt, tổng tiền tố, Kadane), Heap Sort, Counting Sort, Quickselect | 8 ✅ |
+| F12 | Phủ đủ các chủ đề như trang tham khảo (danh sách liên kết, bảng băm, heap, đồ thị nâng cao, tham lam, quay lui, bit…) | 9+ |
 
 ### Phi chức năng
 - Frontend: React 19 + TypeScript + Vite + Tailwind CSS v4 (cùng stack với dự án system-design). Backend: Python + FastAPI. CSDL: PostgreSQL 16 trong Docker.
@@ -131,6 +133,8 @@ Mỗi giai đoạn xong khi `python -m pytest backend` (cần Postgres đang ch�
 | **5. Luyện tập** ✅ | Câu hỏi giữa các bước, `POST /api/answers` | Đã xong |
 | **6. Deploy** (đang làm) | ✅ Dockerfile, connection pool (psycopg_pool), mật khẩu DB qua `POSTGRES_PASSWORD`. `render.yaml` cho Render (web Docker + Postgres, gói free). Còn: đẩy lên GitHub và tạo Blueprint trên Render | Có link công khai chạy được |
 | **7. Quy hoạch động** ✅ | `view.type = 'grid'`, 4 bài nhóm "Quy hoạch động" | Đã xong |
+| **8. Thêm bài đợt 1** ✅ | 7 bài dùng hình cột; Big-O vẽ lại theo kiểu bệ + khối | Đã xong |
+| **9+. Thêm bài các đợt sau** | Mỗi đợt một nhóm chủ đề, nội dung tự viết | Mỗi bài có test kết quả cuối |
 
 ## 4. Chạy thử
 ```
