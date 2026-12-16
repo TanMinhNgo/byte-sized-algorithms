@@ -21,21 +21,26 @@ function Label({ at, className, children }: { at: Vec3; className: string; child
   return <text x={x} y={y} className={className}>{children}</text>
 }
 
-// Nhãn viên thuốc nằm phía trên điểm `at`, nối bằng một vạch đứng.
-const TAG_RISE = 40
+// Nhãn viên thuốc nối với điểm `at` bằng một dây; (dx, dy) là độ lệch từ điểm tới tâm viên thuốc trên màn hình.
 const tagWidth = (s: string) => s.length * 8 + 22
 
-function Tag({ at, children }: { at: Vec3; children: string }) {
+function Tag({ at, dx = 0, dy = -40, hot, children }: { at: Vec3; dx?: number; dy?: number; hot?: boolean; children: string }) {
   const [x, y] = proj(...at)
-  const w = tagWidth(children), top = y - TAG_RISE
+  const w = tagWidth(children), cx = x + dx, cy = y + dy
   return (
-    <g className="tag">
-      <line x1={x} y1={y} x2={x} y2={top + 14} />
+    <g className={cn('tag', hot && 'hot')}>
+      <line x1={x} y1={y} x2={cx} y2={cy} />
       <circle cx={x} cy={y} r="3.5" />
-      <rect x={x - w / 2} y={top - 14} width={w} height="28" rx="7" />
-      <text x={x} y={top + 5}>{children}</text>
+      <rect x={cx - w / 2} y={cy - 14} width={w} height="28" rx="7" />
+      <text x={cx} y={cy + 5}>{children}</text>
     </g>
   )
+}
+
+function addTag(bb: ReturnType<typeof bounds>, at: Vec3, dx: number, dy: number, label: string) {
+  const [x, y] = proj(...at), w = tagWidth(label)
+  bb.add(x + dx - w / 2, y + dy - 14)
+  bb.add(x + dx + w / 2, y + dy + 14)
 }
 
 type Actor = { key: string; at: [number, number]; className: string; body: ReactNode }
@@ -43,7 +48,7 @@ type Scene = { floor: ReactNode; actors: Actor[]; viewBox: string }
 
 const W = 46, GAP = 12, D = 46
 
-function barsScene({ a, marks }: BarsView): Scene {
+function barsScene({ a, marks, pointers = {} }: BarsView): Scene {
   const bb = bounds()
   const max = Math.max(...a, 1) // mảng toàn 0 (dp[0]) không chia cho 0
   const len = (a.length || 4) * (W + GAP) - GAP // mảng rỗng (stack/queue) vẫn có sàn vừa phải
@@ -68,39 +73,56 @@ function barsScene({ a, marks }: BarsView): Scene {
     <g className="slab">
       <g transform={`translate(${proj(-16, -16, 0).join(' ')})`}><Box w={len + 32} d={D + 32} h={20} z={-20} /></g>
       {a.map((_, i) => <Label key={i} at={[i * (W + GAP) + W / 2, D + 16, -14]} className="idx">{i}</Label>)}
+      {Object.entries(pointers).map(([i, label]) => {
+        const at: Vec3 = [+i * (W + GAP) + W / 2, D + 32, -20] // mép dưới, chính giữa ô
+        addTag(bb, at, 0, 46, label)
+        return <Tag key={`p${i}`} at={at} dy={46} hot>{label}</Tag>
+      })}
     </g>
   )
   return { floor, actors, viewBox: bb.viewBox() }
 }
 
 const BIGO = ['O(1)', 'O(log n)', 'O(n)', 'O(n²)']
+const CUBE = 20, BG = 6, PH = 28
 
+// Mỗi bước là một khối nhỏ trên bệ: O(n²) với n = 8 là lưới 8 × 8 = 64 khối.
+// Bệ xếp bậc thang lùi về sau; bệ xa vẽ trước, khối trên bệ vẽ từ sau ra trước để khối gần che khối xa.
 function bigoScene({ n, focus, counts }: BigOView): Scene {
   const bb = bounds()
   const actors: Actor[] = []
-  // Bậc thang chéo lên phải, đủ thưa để nhãn không đè lên cột bên cạnh; cột xa vẽ trước để cột gần che lên.
+  const slot = CUBE + BG
+  const shape = counts.map((c, i) => (i === 3 ? [n, n] : [Math.max(c, 2), 1]))
+  const fronts = [0] // fronts[i] = mép trước (y) của bệ i, mỗi bệ lùi sau bệ trước nó
+  for (let i = 1; i < 4; i++) fronts.push(fronts[i - 1] - (shape[i - 1][1] * slot + BG) - 34) // đủ xa để các nhãn không chồng nhau
   for (let i = 3; i >= 0; i--) {
-    const x = i * 40, y = -i * 150, w = 70
-    const h = 26 + Math.sqrt(counts[i]) * 12 // thang căn bậc hai để n² vẫn vừa khung
-    const label = `${counts[i]} bước`
-    bb.addBox(x, y, 0, w, w, h)
-    const [tx, ty] = proj(x + w / 2, y + w / 2, h)
-    bb.add(tx - tagWidth(label) / 2, ty - TAG_RISE - 14)
-    bb.add(tx + tagWidth(label) / 2, ty - TAG_RISE - 14)
+    const [cols, rows] = shape[i]
+    const w = cols * slot + BG, d = rows * slot + BG, y = fronts[i] - d
+    const cls = cn('cell', focus != null && focus !== i && 'dim', focus === i && 'cur')
+    const label = `${BIGO[i]} · ${counts[i]} bước` // tên nằm trong nhãn ở mặt phải: khối bệ trước không che được
+    const tagAt: Vec3 = [w, d / 2, PH / 2]
+    bb.addBox(0, y, 0, w, d, PH)
+    addTag(bb, [tagAt[0], y + tagAt[1], tagAt[2]], 30 + tagWidth(label) / 2, 18, label)
     actors.push({
-      key: `p${i}-${counts[i]}`, // số bước đổi thì khối cũ bay đi, khối mới rơi xuống
-      at: proj(x, y, 0),
-      className: cn('cell pedestal', focus != null && focus !== i && 'dim', focus === i && 'cur'),
+      key: `p${i}`,
+      at: proj(0, y, 0),
+      className: cn(cls, 'pedestal'),
       body: (
         <>
-          <Box w={w} d={w} h={h} />
-          <Label at={[w / 2, w, h / 2 - 5]} className="val">{BIGO[i]}</Label>
-          <Tag at={[w / 2, w / 2, h]}>{label}</Tag>
+          <Box w={w} d={d} h={PH} />
+          <Tag at={tagAt} dx={30 + tagWidth(label) / 2} dy={18}>{label}</Tag>
         </>
       ),
     })
+    const cubes = Array.from({ length: counts[i] }, (_, k) => [k % cols, Math.floor(k / cols), k])
+    cubes.sort((p, q) => p[0] + p[1] - (q[0] + q[1]))
+    for (const [c, r, k] of cubes) {
+      const cx = BG + c * slot, cy = y + BG + r * slot
+      bb.addBox(cx, cy, PH, CUBE, CUBE, CUBE)
+      actors.push({ key: `c${i}-${k}`, at: proj(cx, cy, PH), className: cn(cls, 'cube'), body: <Box w={CUBE} d={CUBE} h={CUBE} /> })
+    }
   }
-  const cx = (bb.b.x0 + bb.b.x1) / 2, top = bb.b.y0 - 40
+  const cx = (bb.b.x0 + bb.b.x1) / 2, top = bb.b.y0 - 30
   bb.add(cx, top - 16)
   const floor = (
     <motion.g key={`n${n}`} className="tag hot" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
@@ -201,7 +223,7 @@ function ActorG({ x, y, index, className, children }: { x: number; y: number; in
   useEffect(() => { prevX.current = x }, [x])
   const move = movingRight
     ? { x, y: [y, y - HOP, y], opacity: 1, transition: { duration: 0.5, ease: [0.3, 0.7, 0.3, 1] as const } }
-    : { x, y, opacity: 1, transition: { ...spring, delay: index * 0.03 } }
+    : { x, y, opacity: 1, transition: { ...spring, delay: Math.min(index * 0.03, 0.6) } } // Big-O có tới ~80 khối: chặn độ trễ
   return (
     <motion.g
       initial={{ x, y: y - LIFT, opacity: 0 }}

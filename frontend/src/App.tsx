@@ -124,7 +124,7 @@ function LessonPage({ lessonId, lessons, done }: PageProps & { lessonId: string 
   const reset = () => navigate(`/${lessonId}/1`, { replace: true })
 
   return (
-    <div className="grid items-start gap-4 p-4 xl:grid-cols-[270px_minmax(0,1fr)_400px] md:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 p-4 max-sm:p-2.5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[270px_minmax(0,1fr)_400px]">
       {menuOpen && <div className="fixed inset-0 z-30 animate-fresh-in bg-[#060708a8] xl:hidden" onClick={() => setMenuOpen(false)} />}
       <Sidebar lessons={lessons} done={done} activeId={lessonId} />
 
@@ -162,7 +162,7 @@ function LessonPage({ lessonId, lessons, done }: PageProps & { lessonId: string 
       </Card>
 
       {lesson && (
-        <div className="grid gap-4">
+        <div className="grid min-w-0 gap-4">
           <StepCard lesson={lesson} idx={idx} go={goManual} nextLesson={nextLesson} onNextLesson={() => navigate(`/${nextLesson.id}`)} />
           <CodeCard code={lesson.code} line={lesson.steps[idx].line} />
           <StatsCard view={lesson.steps[idx].view} />

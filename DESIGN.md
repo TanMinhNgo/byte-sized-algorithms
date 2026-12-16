@@ -86,8 +86,8 @@ Tài liệu tương tác: `http://localhost:8765/docs` (FastAPI tự tạo).
 ### Mô hình dữ liệu
 ```
 Step = { title, text (HTML), line (dòng giả mã, -1 = không), note?, quiz: {choices[]} | null, view }
-view = { type: 'bars', a: number[], marks: {chỉ_số: 'cur'|'swap'|'ok'|'sorted'|'dim'} }
-     | { type: 'bigo', n, focus, counts: [O(1), O(log n), O(n), O(n²)] }
+view = { type: 'bars', a: number[], marks: {chỉ_số: 'cur'|'swap'|'ok'|'sorted'|'dim'}, pointers?: {chỉ_số: 'lo, mid'…} }   // con trỏ vẽ thành nhãn có dây nối xuống ô
+     | { type: 'bigo', n, focus, counts: [O(1), O(log n), O(n), O(n²)] }   // mỗi bước là một khối nhỏ; n ≤ 8 để O(n²) vừa khung (64 khối)
      | { type: 'graph', nodes: [{label, x, y}], edges: [[u, v]], marks: {đỉnh: Mark}, visited[], pending[], pendingName }
      | { type: 'grid', cells: (number|null)[][], rows[], cols[], marks: {"hàng,cột": Mark} }   // bảng quy hoạch động
 

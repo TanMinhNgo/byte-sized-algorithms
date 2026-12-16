@@ -86,6 +86,13 @@ def test_dynamic_programming_results(client):
     assert last("edit-distance")["cells"][-1][-1] == 2  # SACH → SANG: thay C, H
 
 
+def test_pointers():
+    from backend.lessons import binary_search, step
+    assert step("t", "x", 0, [1, 2], ptr={"lo": 0, "hi": 0, "bỏ": 5})["view"]["pointers"] == {0: "lo, hi"}  # gộp tên, bỏ chỉ số ngoài mảng
+    first = binary_search()[1]["view"]["pointers"]
+    assert sorted(first.values()) == ["hi", "lo", "mid"]
+
+
 def test_recursion_result():
     from backend.lessons import recursion
     assert recursion()[-1]["view"]["a"] == [120]

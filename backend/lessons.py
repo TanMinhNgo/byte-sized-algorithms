@@ -9,9 +9,14 @@ import random
 SAMPLE = [5, 2, 8, 1, 9, 3, 7, 4]
 
 
-def step(title, text, line, a, marks=None, note=None):
+def step(title, text, line, a, marks=None, note=None, ptr=None):
+    """ptr: {tên con trỏ: chỉ số}, vẽ thành nhãn có dây nối xuống ô; chỉ số ngoài mảng bị bỏ qua."""
+    pointers = {}
+    for name, i in (ptr or {}).items():
+        if 0 <= i < len(a):
+            pointers[i] = f"{pointers[i]}, {name}" if i in pointers else name
     return {"title": title, "text": text, "line": line, "note": note,
-            "view": {"type": "bars", "a": list(a), "marks": dict(marks or {})}}
+            "view": {"type": "bars", "a": list(a), "marks": dict(marks or {}), "pointers": pointers}}
 
 
 def span(start, stop, cls):
@@ -29,16 +34,16 @@ def big_o():
         {"title": "Gấp đôi đầu vào", "line": -1, "view": v(4),
          "text": "n = 4. O(1) vẫn là 1 bước, O(n) gấp đôi, còn O(n²) đã gấp bốn."},
         {"title": "Gấp đôi lần nữa", "line": -1, "view": v(8),
-         "text": "n = 8. Khoảng cách bắt đầu lộ rõ: O(n²) cần 64 bước trong khi O(log n) chỉ cần 3."},
-        {"title": "O(1): hằng số", "line": 1, "view": v(16, 0),
-         "text": "Lấy phần tử đầu tiên luôn tốn 1 bước, dù mảng có 16 hay 16 triệu phần tử."},
-        {"title": "O(log n): logarit", "line": 4, "view": v(16, 1),
-         "text": "Mỗi bước loại bỏ một nửa. Gấp đôi n chỉ thêm <b>một</b> bước.",
+         "text": "n = 8. Khoảng cách bắt đầu lộ rõ: O(n²) cần 64 bước trong khi O(log n) chỉ cần 3. Mỗi khối nhỏ là một bước."},
+        {"title": "O(1): hằng số", "line": 1, "view": v(8, 0),
+         "text": "Lấy phần tử đầu tiên luôn tốn 1 bước, dù mảng có 8 hay 8 triệu phần tử."},
+        {"title": "O(log n): logarit", "line": 4, "view": v(8, 1),
+         "text": "Mỗi bước loại bỏ một nửa: 8 → 4 → 2 → 1 là 3 bước. Gấp đôi n chỉ thêm <b>một</b> bước.",
          "note": "Một triệu phần tử chỉ cần khoảng 20 bước."},
-        {"title": "O(n): tuyến tính", "line": 7, "view": v(16, 2),
-         "text": "Duyệt qua từng phần tử một lần: số bước tăng đúng bằng n."},
-        {"title": "O(n²): bậc hai", "line": 12, "view": v(16, 3),
-         "text": "Hai vòng lặp lồng nhau: mỗi phần tử so với mọi phần tử khác. n = 16 đã cần 256 bước.",
+        {"title": "O(n): tuyến tính", "line": 7, "view": v(8, 2),
+         "text": "Duyệt qua từng phần tử một lần: 8 phần tử, 8 bước."},
+        {"title": "O(n²): bậc hai", "line": 12, "view": v(8, 3),
+         "text": "Hai vòng lặp lồng nhau: mỗi phần tử so với mọi phần tử khác. n = 8 đã cần 8 × 8 = 64 bước.",
          "note": "Gặp hai vòng lặp lồng nhau trên cùng dữ liệu, hãy nghĩ ngay tới O(n²)."},
     ]
 
@@ -47,9 +52,9 @@ def linear_search(data=SAMPLE, target=9):
     a, x = list(data), target
     s = [step("Bài toán", f"Tìm giá trị <b>{x}</b> trong mảng chưa sắp xếp. Cách đơn giản nhất: xem lần lượt từng ô.", 0, a)]
     for i, v in enumerate(a):
-        s.append(step(f"So sánh a[{i}] = {v}", f"{v} {'=' if v == x else '≠'} {x}.", 2, a, {**span(0, i, "dim"), i: "cur"}))
+        s.append(step(f"So sánh a[{i}] = {v}", f"{v} {'=' if v == x else '≠'} {x}.", 2, a, {**span(0, i, "dim"), i: "cur"}, ptr={"i": i}))
         if v == x:
-            s.append(step("Tìm thấy!", f"Trả về chỉ số <b>{i}</b> sau {i + 1} lần so sánh. Trường hợp xấu nhất cần n lần: O(n).", 2, a, {i: "ok"}))
+            s.append(step("Tìm thấy!", f"Trả về chỉ số <b>{i}</b> sau {i + 1} lần so sánh. Trường hợp xấu nhất cần n lần: O(n).", 2, a, {i: "ok"}, ptr={"i": i}))
             return s
     s.append(step("Không tìm thấy", "Trả về -1.", 3, a, span(0, len(a), "dim")))
     return s
@@ -69,16 +74,16 @@ def binary_search(data=(1, 3, 4, 7, 9, 12, 15, 18, 21, 25), target=15):
     while lo <= hi:
         mid = (lo + hi) // 2
         compares += 1
-        s.append(step(f"Xét giữa: a[{mid}] = {a[mid]}", f"Khoảng tìm kiếm [{lo}, {hi}], phần tử giữa ở vị trí {mid}.", 3, a, marks(lo, hi, mid)))
+        s.append(step(f"Xét giữa: a[{mid}] = {a[mid]}", f"Khoảng tìm kiếm [{lo}, {hi}], phần tử giữa ở vị trí {mid}.", 3, a, marks(lo, hi, mid), ptr={"lo": lo, "mid": mid, "hi": hi}))
         if a[mid] == x:
-            s.append(step("Tìm thấy!", f"a[{mid}] = {x}. Chỉ cần {compares} lần so sánh: O(log n).", 4, a, marks(lo, hi, mid, "ok")))
+            s.append(step("Tìm thấy!", f"a[{mid}] = {x}. Chỉ cần {compares} lần so sánh: O(log n).", 4, a, marks(lo, hi, mid, "ok"), ptr={"mid": mid}))
             return s
         if a[mid] < x:
             lo = mid + 1
-            s.append(step("Bỏ nửa trái", f"{a[mid]} < {x} nên {x} nằm bên phải. lo = {lo}.", 5, a, marks(lo, hi, -1)))
+            s.append(step("Bỏ nửa trái", f"{a[mid]} < {x} nên {x} nằm bên phải. lo = {lo}.", 5, a, marks(lo, hi, -1), ptr={"lo": lo, "hi": hi}))
         else:
             hi = mid - 1
-            s.append(step("Bỏ nửa phải", f"{a[mid]} > {x} nên {x} nằm bên trái. hi = {hi}.", 6, a, marks(lo, hi, -1)))
+            s.append(step("Bỏ nửa phải", f"{a[mid]} > {x} nên {x} nằm bên trái. hi = {hi}.", 6, a, marks(lo, hi, -1), ptr={"lo": lo, "hi": hi}))
     s.append(step("Không tìm thấy", "Khoảng tìm kiếm rỗng, trả về -1.", 7, a, span(0, len(a), "dim")))
     return s
 
@@ -89,10 +94,10 @@ def bubble_sort(data=SAMPLE):
     for i in range(n - 1):
         done = span(n - i, n, "sorted")
         for j in range(n - 1 - i):
-            s.append(step(f"So sánh {a[j]} và {a[j + 1]}", f"Lượt {i + 1}, vị trí {j} và {j + 1}.", 3, a, {**done, j: "cur", j + 1: "cur"}))
+            s.append(step(f"So sánh {a[j]} và {a[j + 1]}", f"Lượt {i + 1}, vị trí {j} và {j + 1}.", 3, a, {**done, j: "cur", j + 1: "cur"}, ptr={"j": j, "j+1": j + 1}))
             if a[j] > a[j + 1]:
                 a[j], a[j + 1] = a[j + 1], a[j]
-                s.append(step("Đổi chỗ", f"{a[j + 1]} > {a[j]} nên đổi chỗ.", 4, a, {**done, j: "swap", j + 1: "swap"}))
+                s.append(step("Đổi chỗ", f"{a[j + 1]} > {a[j]} nên đổi chỗ.", 4, a, {**done, j: "swap", j + 1: "swap"}, ptr={"j": j, "j+1": j + 1}))
     s.append(step("Hoàn tất", "Mảng đã được sắp xếp. Hai vòng lặp lồng nhau: O(n²).", 0, a, span(0, n, "sorted"),
                    "Nếu một lượt không đổi chỗ lần nào, mảng đã xong và có thể dừng sớm."))
     return s
@@ -104,13 +109,13 @@ def selection_sort(data=SAMPLE):
     for i in range(n - 1):
         done = span(0, i, "sorted")
         m = i
-        s.append(step(f"Lượt {i + 1}", f"Giả sử nhỏ nhất là a[{i}] = {a[i]}.", 2, a, {**done, m: "ok"}))
+        s.append(step(f"Lượt {i + 1}", f"Giả sử nhỏ nhất là a[{i}] = {a[i]}.", 2, a, {**done, m: "ok"}, ptr={"i, min": i}))
         for j in range(i + 1, n):
             if a[j] < a[m]:
                 m = j
-            s.append(step(f"Xét a[{j}] = {a[j]}", f"Nhỏ nhất hiện tại: {a[m]}.", 4, a, {**done, m: "ok", j: "cur"}))
+            s.append(step(f"Xét a[{j}] = {a[j]}", f"Nhỏ nhất hiện tại: {a[m]}.", 4, a, {**done, m: "ok", j: "cur"}, ptr={"min": m, "j": j}))
         a[i], a[m] = a[m], a[i]
-        s.append(step(f"Đặt {a[i]} vào vị trí {i}", "Đổi chỗ với đầu phần chưa sắp xếp.", 5, a, {**done, i: "swap", m: "swap"}))
+        s.append(step(f"Đặt {a[i]} vào vị trí {i}", "Đổi chỗ với đầu phần chưa sắp xếp.", 5, a, {**done, i: "swap", m: "swap"}, ptr={"i": i}))
     s.append(step("Hoàn tất", "Luôn tốn khoảng n²/2 phép so sánh, kể cả khi mảng đã sắp xếp: O(n²).", 0, a, span(0, n, "sorted"),
                    "Ưu điểm: số lần đổi chỗ tối đa chỉ n - 1."))
     return s
@@ -121,14 +126,14 @@ def insertion_sort(data=SAMPLE):
     s = [step("Ý tưởng", "Giống xếp bài trên tay: lấy từng lá và chèn vào đúng chỗ trong phần đã xếp bên trái.", 0, a, {0: "sorted"})]
     for i in range(1, n):
         key, j = a[i], i - 1
-        s.append(step(f"Lấy key = {key}", f"Chèn {key} vào phần đã xếp a[0..{i - 1}].", 2, a, {**span(0, i, "sorted"), i: "cur"}))
+        s.append(step(f"Lấy key = {key}", f"Chèn {key} vào phần đã xếp a[0..{i - 1}].", 2, a, {**span(0, i, "sorted"), i: "cur"}, ptr={"key": i}))
         while j >= 0 and a[j] > key:
             a[j + 1] = a[j]
             j -= 1
             a[j + 1] = key  # hiện key ở vị trí tạm để dễ theo dõi
-            s.append(step(f"Dịch {a[j + 2]} sang phải", f"{a[j + 2]} > {key}.", 4, a, {**span(0, i + 1, "sorted"), j + 1: "cur", j + 2: "swap"}))
+            s.append(step(f"Dịch {a[j + 2]} sang phải", f"{a[j + 2]} > {key}.", 4, a, {**span(0, i + 1, "sorted"), j + 1: "cur", j + 2: "swap"}, ptr={"key": j + 1}))
         a[j + 1] = key
-        s.append(step(f"Đặt {key} vào vị trí {j + 1}", "Phần bên trái vẫn được sắp xếp.", 5, a, {**span(0, i + 1, "sorted"), j + 1: "ok"}))
+        s.append(step(f"Đặt {key} vào vị trí {j + 1}", "Phần bên trái vẫn được sắp xếp.", 5, a, {**span(0, i + 1, "sorted"), j + 1: "ok"}, ptr={"key": j + 1}))
     s.append(step("Hoàn tất", "Tốt nhất O(n) khi mảng gần như đã sắp xếp, xấu nhất O(n²).", 0, a, span(0, n, "sorted"),
                    "Vì nhanh với mảng nhỏ, nhiều thư viện dùng nó cho các đoạn ngắn bên trong thuật toán lớn."))
     return s
@@ -146,7 +151,7 @@ def merge_sort(data=SAMPLE):
             return
         mid = (lo + hi) // 2
         s.append(step(f"Chia [{lo}..{hi}]", f"Nửa trái [{lo}..{mid}], nửa phải [{mid + 1}..{hi}].", 2, a,
-                      {**outside(lo, hi), **span(lo, mid + 1, "cur")}))
+                      {**outside(lo, hi), **span(lo, mid + 1, "cur")}, ptr={"lo": lo, "mid": mid, "hi": hi}))
         sort(lo, mid)
         sort(mid + 1, hi)
         left, right, out = a[lo:mid + 1], a[mid + 1:hi + 1], []
@@ -162,7 +167,7 @@ def merge_sort(data=SAMPLE):
             a[lo:hi + 1] = out + left[i:] + right[j:]
             k = lo + len(out) - 1
             s.append(step(f"Lấy {a[k]}", f"{a[k]} là phần tử nhỏ nhất còn lại ở đầu hai nửa.", 9, a,
-                          {**outside(lo, hi), **span(lo, k, "sorted"), k: "swap"}))
+                          {**outside(lo, hi), **span(lo, k, "sorted"), k: "swap"}, ptr={"k": k}))
         a[lo:hi + 1] = out + left[i:] + right[j:]
         s.append(step(f"Xong đoạn [{lo}..{hi}]", "Một nửa đã hết, nối phần còn lại của nửa kia vào cuối.", 10, a,
                       {**outside(lo, hi), **span(lo, hi + 1, "sorted")}))
@@ -188,18 +193,18 @@ def quick_sort(data=SAMPLE):
             s.append(step(f"Đoạn [{lo}..{hi}] chỉ có một phần tử", "Không cần làm gì: nó đã đúng chỗ.", 1, a, base(lo, hi)))
             return
         pivot, i = a[hi], lo
-        s.append(step(f"Chốt = {pivot}", f"Lấy phần tử cuối của đoạn [{lo}..{hi}] làm chốt.", 7, a, {**base(lo, hi), hi: "ok"}))
+        s.append(step(f"Chốt = {pivot}", f"Lấy phần tử cuối của đoạn [{lo}..{hi}] làm chốt.", 7, a, {**base(lo, hi), hi: "ok"}, ptr={"i": i, "chốt": hi}))
         for j in range(lo, hi):
             s.append(step(f"So sánh {a[j]} với chốt {pivot}", f"{a[j]} {'<' if a[j] < pivot else '≥'} {pivot}.", 9, a,
-                          {**base(lo, hi), hi: "ok", j: "cur"}))
+                          {**base(lo, hi), hi: "ok", j: "cur"}, ptr={"i": i, "j": j, "chốt": hi}))
             if a[j] < pivot:
                 if i != j:
                     a[i], a[j] = a[j], a[i]
-                    s.append(step("Đổi chỗ", f"Đưa {a[i]} về vùng nhỏ hơn chốt (vị trí {i}).", 9, a, {**base(lo, hi), hi: "ok", i: "swap", j: "swap"}))
+                    s.append(step("Đổi chỗ", f"Đưa {a[i]} về vùng nhỏ hơn chốt (vị trí {i}).", 9, a, {**base(lo, hi), hi: "ok", i: "swap", j: "swap"}, ptr={"i": i, "j": j, "chốt": hi}))
                 i += 1
         a[i], a[hi] = a[hi], a[i]
         done.add(i)
-        s.append(step(f"Đặt chốt {pivot} vào vị trí {i}", "Bên trái chốt đều nhỏ hơn, bên phải đều không nhỏ hơn. Chốt đã đúng chỗ.", 10, a, base(lo, hi)))
+        s.append(step(f"Đặt chốt {pivot} vào vị trí {i}", "Bên trái chốt đều nhỏ hơn, bên phải đều không nhỏ hơn. Chốt đã đúng chỗ.", 10, a, base(lo, hi), ptr={"chốt": i}))
         sort(lo, i - 1)
         sort(i + 1, hi)
 
@@ -213,12 +218,12 @@ def stack(data=(4, 7, 2, 9)):
     a, s = [], [step("Ngăn xếp rỗng", "Ngăn xếp (stack) giống chồng đĩa: chỉ thêm và lấy ở <b>đỉnh</b>. Đỉnh ở bên phải.", -1, [])]
     for v in data:
         a.append(v)
-        s.append(step(f"push({v})", f"Đặt {v} lên đỉnh.", 1, a, {len(a) - 1: "cur"}))
+        s.append(step(f"push({v})", f"Đặt {v} lên đỉnh.", 1, a, {len(a) - 1: "cur"}, ptr={"đỉnh": len(a) - 1}))
     order = []
     while a:
-        s.append(step(f"Đỉnh là {a[-1]}", "pop() luôn lấy phần tử ở đỉnh, tức phần tử vào sau cùng.", 3, a, {len(a) - 1: "ok"}))
+        s.append(step(f"Đỉnh là {a[-1]}", "pop() luôn lấy phần tử ở đỉnh, tức phần tử vào sau cùng.", 3, a, {len(a) - 1: "ok"}, ptr={"đỉnh": len(a) - 1}))
         order.append(a.pop())
-        s.append(step(f"pop() → {order[-1]}", f"Đã lấy ra: {', '.join(map(str, order))}.", 3, a))
+        s.append(step(f"pop() → {order[-1]}", f"Đã lấy ra: {', '.join(map(str, order))}.", 3, a, ptr={"đỉnh": len(a) - 1}))
     s.append(step("Vào sau, ra trước", "Thứ tự lấy ra ngược với thứ tự đưa vào: LIFO. push và pop đều O(1).", -1, a,
                    note="Trình duyệt dùng ngăn xếp cho nút Quay lại; máy tính dùng nó để nhớ các lời gọi hàm."))
     return s
@@ -228,12 +233,12 @@ def queue(data=(4, 7, 2, 9)):
     a, s = [], [step("Hàng đợi rỗng", "Hàng đợi (queue) giống xếp hàng mua vé: vào ở <b>cuối</b> (bên phải), ra ở <b>đầu</b> (bên trái).", -1, [])]
     for v in data:
         a.append(v)
-        s.append(step(f"enqueue({v})", f"{v} xếp vào cuối hàng.", 1, a, {len(a) - 1: "cur"}))
+        s.append(step(f"enqueue({v})", f"{v} xếp vào cuối hàng.", 1, a, {len(a) - 1: "cur"}, ptr={"đầu": 0, "cuối": len(a) - 1}))
     order = []
     while a:
-        s.append(step(f"Đầu hàng là {a[0]}", "dequeue() luôn lấy phần tử ở đầu, tức phần tử vào sớm nhất.", 3, a, {0: "ok"}))
+        s.append(step(f"Đầu hàng là {a[0]}", "dequeue() luôn lấy phần tử ở đầu, tức phần tử vào sớm nhất.", 3, a, {0: "ok"}, ptr={"đầu": 0, "cuối": len(a) - 1}))
         order.append(a.pop(0))
-        s.append(step(f"dequeue() → {order[-1]}", f"Đã lấy ra: {', '.join(map(str, order))}. Cả hàng dịch lên.", 3, a))
+        s.append(step(f"dequeue() → {order[-1]}", f"Đã lấy ra: {', '.join(map(str, order))}. Cả hàng dịch lên.", 3, a, ptr={"đầu": 0, "cuối": len(a) - 1}))
     s.append(step("Vào trước, ra trước", "Thứ tự lấy ra giống thứ tự đưa vào: FIFO. Cài bằng danh sách liên kết hoặc mảng vòng thì cả hai thao tác đều O(1).", -1, a,
                    note="Hàng đợi dùng để xếp lịch công việc, in ấn, và duyệt đồ thị theo chiều rộng (BFS)."))
     return s
@@ -409,7 +414,7 @@ def coin_change(coins=(1, 2, 5), amount=11):
         used.append(best)
         parts = ", ".join(f"dp[{i - c}] + 1 = {v}" for c, v in cand.items())
         s.append(step(f"dp[{i}] = {dp[i]}", f"Thử từng đồng: {parts}. Nhỏ nhất là {dp[i]} (dùng đồng {best}).", 3, dp,
-                      {**{i - c: "swap" for c in cand}, i - best: "ok", i: "cur"}))
+                      {**{i - c: "swap" for c in cand}, i - best: "ok", i: "cur"}, ptr={"i": i}))
     picks, i = [], amount
     while i:
         picks.append(used[i - 1])

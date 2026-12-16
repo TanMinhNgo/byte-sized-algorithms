@@ -7,6 +7,7 @@ export const BarsView = z.object({
   type: z.literal('bars'),
   a: z.array(z.number()),
   marks: z.record(z.string(), Mark),
+  pointers: z.record(z.string(), z.string()).optional(), // chỉ_số → tên con trỏ (i, j, lo, mid…)
 })
 
 export const BigOView = z.object({
