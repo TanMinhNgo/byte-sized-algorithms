@@ -79,6 +79,8 @@
   .iso text { font-family: var(--font-sans); text-anchor: middle; }
   .iso .val { font-size: 17px; font-weight: 800; fill: #282a2f; transition: fill .4s; }
   .iso .idx { font-size: 12px; font-weight: 700; fill: #f2f0eb; }
+  .iso .idx.dark { fill: #282a2f; }
+  .iso .tile { fill: none; stroke: #868990; stroke-dasharray: 4 4; }
   .iso .edge { stroke: #868990; stroke-width: 3; stroke-linecap: round; transition: stroke .4s; }
   .iso .edge.on { stroke: #dd684f; }
   .iso .cell { transition: opacity .4s; }

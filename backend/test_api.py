@@ -78,6 +78,14 @@ def test_traversal_order(client):
         assert [view["nodes"][i]["label"] for i in view["visited"]] == list(want), lid
 
 
+def test_dynamic_programming_results(client):
+    last = lambda lid: client.get(f"/api/lessons/{lid}").json()["steps"][-1]["view"]
+    assert last("fib-memo")["a"] == [0, 1, 1, 2, 3, 5, 8, 13]
+    assert last("coin-change")["a"][-1] == 3  # 11 = 5 + 5 + 1
+    assert last("grid-paths")["cells"][-1][-1] == 35  # C(7, 3)
+    assert last("edit-distance")["cells"][-1][-1] == 2  # SACH → SANG: thay C, H
+
+
 def test_recursion_result():
     from backend.lessons import recursion
     assert recursion()[-1]["view"]["a"] == [120]

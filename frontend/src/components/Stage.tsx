@@ -2,7 +2,7 @@
 // Mỗi khối là một "actor" có key cố định: đổi chỗ thì trượt, khối mới rơi xuống, khối mất đi thì bay lên và mờ dần.
 import { useEffect, useRef, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import type { BarsView, BigOView, GraphView, View } from '../contracts'
+import type { BarsView, BigOView, GraphView, GridView, View } from '../contracts'
 import { bounds, cellKeys, points, proj, type Vec3 } from '../lib/iso'
 import { cn } from '../lib/cn'
 
@@ -45,7 +45,7 @@ const W = 46, GAP = 12, D = 46
 
 function barsScene({ a, marks }: BarsView): Scene {
   const bb = bounds()
-  const max = Math.max(...a)
+  const max = Math.max(...a, 1) // mảng toàn 0 (dp[0]) không chia cho 0
   const len = (a.length || 4) * (W + GAP) - GAP // mảng rỗng (stack/queue) vẫn có sàn vừa phải
   bb.addBox(-16, -16, -20, len + 32, D + 32, 20)
   const keys = cellKeys(a)
@@ -149,6 +149,45 @@ function graphScene({ nodes, edges, marks }: GraphView): Scene {
   return { floor, actors, viewBox: bb.viewBox() }
 }
 
+// Bảng quy hoạch động: mỗi ô đã tính là một khối, cao theo giá trị; ô chưa tính để trống trên sàn.
+const CW = 50, CG = 8
+
+function gridScene({ cells, rows, cols, marks }: GridView): Scene {
+  const bb = bounds()
+  const max = Math.max(1, ...cells.flat().map(v => v ?? 0))
+  const w = cols.length * (CW + CG) - CG, d = rows.length * (CW + CG) - CG
+  bb.addBox(-16, -16, -20, w + 32, d + 32, 20)
+  const at = (i: number) => i * (CW + CG)
+  const floor = (
+    <g className="slab">
+      <g transform={`translate(${proj(-16, -16, 0).join(' ')})`}><Box w={w + 32} d={d + 32} h={20} z={-20} /></g>
+      {cells.flatMap((row, r) => row.map((_, c) => (
+        <polygon key={`t${r}-${c}`} className="tile" points={points([[at(c), at(r), 0], [at(c) + CW, at(r), 0], [at(c) + CW, at(r) + CW, 0], [at(c), at(r) + CW, 0]])} />
+      )))}
+      {/* nhãn cột ở mép trước bên trái, nhãn hàng trên viền sàn bên phải: không bị khối che */}
+      {cols.map((l, c) => <Label key={`c${c}`} at={[at(c) + CW / 2, d + 16, -14]} className="idx">{l}</Label>)}
+      {rows.map((l, r) => <Label key={`r${r}`} at={[w + 9, at(r) + CW / 2, 0]} className="idx dark">{l}</Label>)}
+    </g>
+  )
+  const actors = cells.flatMap((row, r) => row.flatMap((v, c): Actor[] => {
+    if (v === null) return []
+    const h = 10 + (v / max) * 28 // thấp để khối phía trước không che số của khối phía sau
+    bb.addBox(at(c), at(r), 0, CW, CW, h)
+    return [{
+      key: `g${r}-${c}`,
+      at: proj(at(c), at(r), 0),
+      className: cn('cell', marks[`${r},${c}`]),
+      body: (
+        <>
+          <Box w={CW} d={CW} h={h} />
+          <Label at={[CW / 2, CW / 2, h - 2]} className="val">{v}</Label>
+        </>
+      ),
+    }]
+  }))
+  return { floor, actors, viewBox: bb.viewBox() }
+}
+
 const LIFT = 140
 const HOP = 56
 const spring = { type: 'spring', stiffness: 320, damping: 26, mass: 0.9 } as const
@@ -174,7 +213,7 @@ function ActorG({ x, y, index, className, children }: { x: number; y: number; in
 }
 
 export default function Stage({ view }: { view: View }) {
-  const { floor, actors, viewBox } = view.type === 'bigo' ? bigoScene(view) : view.type === 'graph' ? graphScene(view) : barsScene(view)
+  const { floor, actors, viewBox } = view.type === 'bigo' ? bigoScene(view) : view.type === 'graph' ? graphScene(view) : view.type === 'grid' ? gridScene(view) : barsScene(view)
   return (
     <svg className="iso block size-full overflow-visible" viewBox={viewBox} role="img" aria-label="Minh hoạ bước hiện tại">
       <defs>

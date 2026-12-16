@@ -16,6 +16,7 @@ Web học thuật toán bằng hình ảnh, đi từng bước. Lấy cảm hứ
 | F7 | Thêm bài: Merge/Quick Sort, Stack, Queue, đệ quy | 3 ✅ |
 | F8 | Đồ thị và cây: BFS, DFS, duyệt cây | 4 ✅ |
 | F9 | Luyện tập: câu hỏi "bước tiếp theo là gì?" | 5 ✅ |
+| F10 | Quy hoạch động: Fibonacci ghi nhớ, đổi tiền, đường đi trên lưới, khoảng cách chỉnh sửa | 7 ✅ |
 
 ### Phi chức năng
 - Frontend: React 19 + TypeScript + Vite + Tailwind CSS v4 (cùng stack với dự án system-design). Backend: Python + FastAPI. CSDL: PostgreSQL 16 trong Docker.
@@ -88,6 +89,7 @@ Step = { title, text (HTML), line (dòng giả mã, -1 = không), note?, quiz: {
 view = { type: 'bars', a: number[], marks: {chỉ_số: 'cur'|'swap'|'ok'|'sorted'|'dim'} }
      | { type: 'bigo', n, focus, counts: [O(1), O(log n), O(n), O(n²)] }
      | { type: 'graph', nodes: [{label, x, y}], edges: [[u, v]], marks: {đỉnh: Mark}, visited[], pending[], pendingName }
+     | { type: 'grid', cells: (number|null)[][], rows[], cols[], marks: {"hàng,cột": Mark} }   // bảng quy hoạch động
 
 quiz: khoảng mỗi 4 bước hỏi "bước tiếp theo là gì?"; đáp án = tiêu đề bước sau, sinh lại ở backend khi chấm.
 
@@ -128,6 +130,7 @@ Mỗi giai đoạn xong khi `python -m pytest backend` (cần Postgres đang ch�
 | **4. Đồ thị và cây** ✅ | `view.type = 'graph'`, BFS, DFS, duyệt cây | Đã xong |
 | **5. Luyện tập** ✅ | Câu hỏi giữa các bước, `POST /api/answers` | Đã xong |
 | **6. Deploy** (đang làm) | ✅ Dockerfile, connection pool (psycopg_pool), mật khẩu DB qua `POSTGRES_PASSWORD`. `render.yaml` cho Render (web Docker + Postgres, gói free). Còn: đẩy lên GitHub và tạo Blueprint trên Render | Có link công khai chạy được |
+| **7. Quy hoạch động** ✅ | `view.type = 'grid'`, 4 bài nhóm "Quy hoạch động" | Đã xong |
 
 ## 4. Chạy thử
 ```

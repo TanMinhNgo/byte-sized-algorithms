@@ -55,6 +55,24 @@ export default function StatsCard({ view }: { view: View }) {
       </Card>
     )
   }
+  if (view.type === 'grid') {
+    const all = view.cells.flat(), done = all.filter(v => v !== null).length
+    const cur = Object.entries(view.marks).find(([, m]) => m === 'cur' || m === 'ok')?.[0]
+    const [r, c] = cur?.split(',').map(Number) ?? []
+    return (
+      <Card className="pb-3">
+        <CardHead><Sigma size={16} className="text-coral" /> Số liệu</CardHead>
+        <Row label={<b>Ô đã tính</b>}>
+          <ProgressBar value={done / all.length} className="flex-[0_0_70px]" />
+          <Num key={done}>{done}</Num>
+        </Row>
+        <Row label={<b>Kích thước bảng</b>}><Num>{view.rows.length} × {view.cols.length}</Num></Row>
+        <Row on={!!cur} label={<b>Ô đang xét</b>}>
+          <Num key={cur ?? '-'} on={!!cur}>{cur ? `(${r}, ${c}) = ${view.cells[r][c]}` : '—'}</Num>
+        </Row>
+      </Card>
+    )
+  }
   const marks = Object.entries(view.marks)
   const sorted = marks.filter(([, c]) => c === 'sorted').length
   const looking = marks.filter(([, c]) => c === 'cur' || c === 'swap').map(([i]) => view.a[+i]).join(', ')

@@ -370,6 +370,109 @@ def tree_inorder():
     return s
 
 
+def fib_memo(n=7):
+    memo = [0, 1]  # chỉ số = n, nên bảng luôn được điền từ trái sang phải
+
+    def naive_calls(k):
+        return 1 if k < 2 else 1 + naive_calls(k - 1) + naive_calls(k - 2)
+
+    s = [step("Bảng ghi nhớ", f"Tính fib({n}). fib(k) = fib(k-1) + fib(k-2). Ta lưu mỗi kết quả vào <b>bảng</b> để không tính lại. Bắt đầu với fib(0) = 0, fib(1) = 1.", 0, memo,
+              {0: "sorted", 1: "sorted"})]
+    calls = 0
+
+    def f(k):
+        nonlocal calls
+        calls += 1
+        if k < len(memo):
+            s.append(step(f"fib({k}) đã có", f"Lấy ngay bảng[{k}] = {memo[k]}, không gọi tiếp.", 2, memo, {k: "ok"}))
+            return memo[k]
+        s.append(step(f"Gọi fib({k})", f"fib({k}) chưa có trong bảng: cần fib({k - 1}) và fib({k - 2}).", 3, memo))
+        v = f(k - 1) + f(k - 2)
+        memo.append(v)
+        s.append(step(f"Lưu fib({k}) = {v}", f"fib({k - 1}) + fib({k - 2}) = {memo[k - 1]} + {memo[k - 2]} = {v}.", 3, memo,
+                      {k - 1: "swap", k - 2: "swap", k: "cur"}))
+        return v
+
+    f(n)
+    s.append(step("Hoàn tất", f"fib({n}) = <b>{memo[n]}</b> sau {calls} lời gọi. Không có bảng sẽ cần {naive_calls(n)} lời gọi, vì cùng một fib(k) bị tính đi tính lại.", 4, memo,
+                  span(0, n + 1, "sorted"), "Quy hoạch động = chia bài toán thành bài con chồng lấn nhau, mỗi bài con chỉ giải một lần."))
+    return s
+
+
+def coin_change(coins=(1, 2, 5), amount=11):
+    dp, used = [0], []
+    s = [step("Đổi tiền", f"Có các đồng xu {', '.join(map(str, coins))}. Cần ít đồng nhất để được <b>{amount}</b>. dp[i] = số đồng ít nhất để được i. dp[0] = 0.", 1, dp, {0: "sorted"})]
+    for i in range(1, amount + 1):
+        cand = {c: dp[i - c] + 1 for c in coins if c <= i}
+        best = min(cand, key=lambda c: (cand[c], -c))
+        dp.append(cand[best])
+        used.append(best)
+        parts = ", ".join(f"dp[{i - c}] + 1 = {v}" for c, v in cand.items())
+        s.append(step(f"dp[{i}] = {dp[i]}", f"Thử từng đồng: {parts}. Nhỏ nhất là {dp[i]} (dùng đồng {best}).", 3, dp,
+                      {**{i - c: "swap" for c in cand}, i - best: "ok", i: "cur"}))
+    picks, i = [], amount
+    while i:
+        picks.append(used[i - 1])
+        i -= used[i - 1]
+    s.append(step("Kết quả", f"Cần <b>{dp[amount]}</b> đồng: {' + '.join(map(str, picks))} = {amount}. Mỗi ô xét mọi loại xu một lần: O(S × số loại xu).", 4, dp,
+                  {**span(0, amount + 1, "sorted"), amount: "ok"}, "Lấy đồng to nhất trước (tham lam) không phải lúc nào cũng đúng; quy hoạch động thì luôn đúng."))
+    return s
+
+
+def grid_step(title, text, line, cells, rows, cols, marks=None, note=None):
+    return {"title": title, "text": text, "line": line, "note": note,
+            "view": {"type": "grid", "cells": [list(r) for r in cells], "rows": rows, "cols": cols,
+                     "marks": {f"{r},{c}": m for (r, c), m in (marks or {}).items()}}}
+
+
+def grid_paths(m=4, n=5):
+    dp = [[None] * n for _ in range(m)]
+    rows, cols = [str(r) for r in range(m)], [str(c) for c in range(n)]
+    s = [grid_step("Đếm đường đi", f"Robot đi từ góc trên trái tới góc dưới phải lưới {m} × {n}, mỗi bước chỉ sang phải hoặc xuống dưới. Có bao nhiêu đường?", 0, dp, rows, cols)]
+    for r in range(m):
+        dp[r][0] = 1
+    for c in range(n):
+        dp[0][c] = 1
+    s.append(grid_step("Hàng đầu và cột đầu", "Tới ô ở hàng đầu chỉ có một cách (đi thẳng sang phải); cột đầu cũng vậy (đi thẳng xuống).", 1, dp, rows, cols,
+                       {**{(0, c): "sorted" for c in range(n)}, **{(r, 0): "sorted" for r in range(m)}}))
+    for r in range(1, m):
+        for c in range(1, n):
+            dp[r][c] = dp[r - 1][c] + dp[r][c - 1]
+            s.append(grid_step(f"Ô ({r}, {c}) = {dp[r][c]}", f"Tới ô này phải đi từ ô trên ({dp[r - 1][c]} cách) hoặc ô trái ({dp[r][c - 1]} cách).", 3, dp, rows, cols,
+                               {(r - 1, c): "swap", (r, c - 1): "swap", (r, c): "cur"}))
+    s.append(grid_step("Kết quả", f"Có <b>{dp[m - 1][n - 1]}</b> đường đi. Mỗi ô tính một lần: O(m × n).", 4, dp, rows, cols, {(m - 1, n - 1): "ok"},
+                       "Bảng 2 chiều: mỗi ô chỉ cần các ô đã tính trước nó."))
+    return s
+
+
+def edit_distance(a="SACH", b="SANG"):
+    m, n = len(a), len(b)
+    dp = [[None] * (n + 1) for _ in range(m + 1)]
+    rows, cols = ["∅", *a], ["∅", *b]
+    s = [grid_step("Khoảng cách chỉnh sửa", f"Cần ít nhất bao nhiêu phép <b>xoá, chèn, thay</b> một chữ để biến “{a}” thành “{b}”? dp[i][j] = số phép để biến i chữ đầu của “{a}” thành j chữ đầu của “{b}”.", 0, dp, rows, cols)]
+    for i in range(m + 1):
+        dp[i][0] = i
+    for j in range(n + 1):
+        dp[0][j] = j
+    s.append(grid_step("Biến thành chuỗi rỗng và ngược lại", "Từ i chữ thành chuỗi rỗng cần i lần xoá; từ rỗng thành j chữ cần j lần chèn.", 1, dp, rows, cols,
+                       {**{(i, 0): "sorted" for i in range(m + 1)}, **{(0, j): "sorted" for j in range(n + 1)}}))
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if a[i - 1] == b[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1]
+                s.append(grid_step(f"{a[i - 1]} = {b[j - 1]}: giữ nguyên", f"Hai chữ giống nhau, không tốn phép nào: lấy ô chéo trên trái = {dp[i][j]}.", 3, dp, rows, cols,
+                                   {(i - 1, j - 1): "ok", (i, j): "cur"}))
+            else:
+                opts = {"xoá": dp[i - 1][j], "chèn": dp[i][j - 1], "thay": dp[i - 1][j - 1]}
+                name = min(opts, key=opts.get)
+                dp[i][j] = 1 + opts[name]
+                s.append(grid_step(f"{a[i - 1]} ≠ {b[j - 1]}: {dp[i][j]}", f"1 + nhỏ nhất của xoá ({opts['xoá']}), chèn ({opts['chèn']}), thay ({opts['thay']}). Chọn {name}.", 4, dp, rows, cols,
+                                   {(i - 1, j): "swap", (i, j - 1): "swap", (i - 1, j - 1): "swap", (i, j): "cur"}))
+    s.append(grid_step("Kết quả", f"Cần <b>{dp[m][n]}</b> phép. Bảng (m+1) × (n+1): O(m × n).", 5, dp, rows, cols, {(m, n): "ok"},
+                       "Trình kiểm tra chính tả dùng ý tưởng này để gợi ý từ gần đúng."))
+    return s
+
+
 LESSONS = [
     {"id": "big-o", "group": "Nền tảng", "title": "Big-O Notation", "tag": "Khái niệm", "steps": big_o, "inputs": {}, "code": [
         "first(a):", "  return a[0]", "",
@@ -411,6 +514,15 @@ LESSONS = [
         "    thăm u", "    đẩy các v kề u chưa thăm lên st"]},
     {"id": "tree-inorder", "group": "Đồ thị và cây", "title": "Duyệt cây nhị phân", "tag": "Duyệt cây", "steps": tree_inorder, "inputs": {}, "code": [
         "inorder(nút):", "  if nút có con trái: inorder(con trái)", "  thăm nút", "  if nút có con phải: inorder(con phải)"]},
+    {"id": "fib-memo", "group": "Quy hoạch động", "title": "Ghi nhớ (Fibonacci)", "tag": "Ghi nhớ", "steps": fib_memo, "inputs": {}, "code": [
+        "bảng = [0, 1]", "fib(n):", "  if n trong bảng: return bảng[n]", "  bảng[n] = fib(n-1) + fib(n-2)", "  return bảng[n]"]},
+    {"id": "coin-change", "group": "Quy hoạch động", "title": "Đổi tiền", "tag": "Đổi tiền", "steps": coin_change, "inputs": {}, "code": [
+        "coin_change(xu, S):", "  dp[0] = 0", "  for i từ 1 đến S:", "    dp[i] = min(dp[i - c] + 1) với mỗi đồng c ≤ i", "  return dp[S]"]},
+    {"id": "grid-paths", "group": "Quy hoạch động", "title": "Đường đi trên lưới", "tag": "Bảng 2 chiều", "steps": grid_paths, "inputs": {}, "code": [
+        "paths(m, n):", "  ô ở hàng 0 hoặc cột 0: 1 cách", "  for mỗi ô (r, c) còn lại:", "    dp[r][c] = dp[r-1][c] + dp[r][c-1]", "  return dp[m-1][n-1]"]},
+    {"id": "edit-distance", "group": "Quy hoạch động", "title": "Khoảng cách chỉnh sửa", "tag": "Edit distance", "steps": edit_distance, "inputs": {}, "code": [
+        "edit(a, b):", "  dp[i][0] = i, dp[0][j] = j", "  for mỗi ô (i, j):", "    if a[i] == b[j]: dp[i][j] = dp[i-1][j-1]",
+        "    else: dp[i][j] = 1 + min(xoá, chèn, thay)", "  return dp[m][n]"]},
 ]
 BY_ID = {l["id"]: l for l in LESSONS}
 

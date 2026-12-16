@@ -26,7 +26,15 @@ export const GraphView = z.object({
   pendingName: z.string(),
 })
 
-export const View = z.discriminatedUnion('type', [BarsView, BigOView, GraphView])
+export const GridView = z.object({
+  type: z.literal('grid'),
+  cells: z.array(z.array(z.number().nullable())), // null = ô chưa tính
+  rows: z.array(z.string()),
+  cols: z.array(z.string()),
+  marks: z.record(z.string(), Mark), // key "hàng,cột"
+})
+
+export const View = z.discriminatedUnion('type', [BarsView, BigOView, GraphView, GridView])
 
 export const Step = z.object({
   title: z.string(),
@@ -52,6 +60,7 @@ export type Mark = z.infer<typeof Mark>
 export type BarsView = z.infer<typeof BarsView>
 export type BigOView = z.infer<typeof BigOView>
 export type GraphView = z.infer<typeof GraphView>
+export type GridView = z.infer<typeof GridView>
 export type View = z.infer<typeof View>
 export type Step = z.infer<typeof Step>
 export type LessonSummary = z.infer<typeof LessonSummary>
