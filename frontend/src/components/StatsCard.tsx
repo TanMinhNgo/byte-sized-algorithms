@@ -49,9 +49,11 @@ export default function StatsCard({ view }: { view: View }) {
           <Num key={view.visited.length}>{view.visited.length}</Num>
         </Row>
         <p className="mx-[18px] text-[12.5px] text-ink-3">{names(view.visited)}</p>
-        <Row on={view.pending.length > 0} label={<b>{view.pendingName}</b>}>
-          <Num key={names(view.pending)} on={view.pending.length > 0}>{names(view.pending).replaceAll(' → ', ', ')}</Num>
-        </Row>
+        {view.pendingName && (
+          <Row on={view.pending.length > 0} label={<b>{view.pendingName}</b>}>
+            <Num key={names(view.pending)} on={view.pending.length > 0}>{names(view.pending).replaceAll(' → ', ', ')}</Num>
+          </Row>
+        )}
       </Card>
     )
   }

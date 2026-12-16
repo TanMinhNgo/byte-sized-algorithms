@@ -271,7 +271,8 @@ GRAPH_NODES = [("A", 0, 1), ("B", 1, 0), ("C", 1, 2), ("D", 2, 0), ("E", 2, 1), 
 GRAPH_EDGES = [(0, 1), (0, 2), (1, 3), (1, 4), (2, 5), (3, 6), (4, 6), (5, 7)]
 
 
-def graph_step(title, text, line, nodes, edges, visited, pending, pending_name, cur=None, note=None, cur_name="u"):
+def graph_step(title, text, line, nodes, edges, visited, pending, pending_name, cur=None, note=None, cur_name="u", **extra):
+    """extra ghi thẳng vào view: directed, weights (theo thứ tự edges), edgeMarks {chỉ số cạnh: Mark}, pointers, marks."""
     marks = {**{v: "swap" for v in pending}, **{v: "sorted" for v in visited}}
     if cur is not None:
         marks[cur] = "cur"
@@ -279,7 +280,7 @@ def graph_step(title, text, line, nodes, edges, visited, pending, pending_name, 
             "view": {"type": "graph", "nodes": [{"label": l, "x": x, "y": y} for l, x, y in nodes],
                      "edges": [list(e) for e in edges], "marks": marks,
                      "pointers": {} if cur is None else {cur: cur_name},
-                     "visited": list(visited), "pending": list(pending), "pendingName": pending_name}}
+                     "visited": list(visited), "pending": list(pending), "pendingName": pending_name, **extra}}
 
 
 def neighbors(n, edges):
@@ -337,6 +338,592 @@ def dfs():
             s.append(st(f"Đẩy hàng xóm của {name[u]}", f"Đẩy {', '.join(name[v] for v in new)} lên ngăn xếp.", 5, u))
     s.append(st("Hoàn tất", f"Thứ tự thăm: <b>{' → '.join(name[v] for v in visited)}</b>. Cũng là O(V + E).", 0,
                 note="Thay ngăn xếp bằng đệ quy cũng ra đúng thứ tự này."))
+    return s
+
+def list_order(edges, head):
+    """Thứ tự nút khi đi theo con trỏ next từ head (dừng nếu gặp lại nút cũ)."""
+    nxt, out, u = dict(edges), [], head
+    while u is not None and u not in out:
+        out.append(u)
+        u = nxt.get(u)
+    return out
+
+
+def linked_list(data=(3, 7, 1, 9), value=5):
+    vals = list(data)
+    nodes = [(str(v), i, 0) for i, v in enumerate(vals)]
+    edges = [(i, i + 1) for i in range(len(vals) - 1)]
+    at = min(2, len(vals))  # chèn sau nút thứ `at`
+
+    def st(title, text, line, ptr, marks=None, note=None):
+        return graph_step(title, text, line, nodes, edges, [], [], "", None, note, directed=True, pointers=ptr, marks=marks or {})
+
+    s = [st("Danh sách liên kết", "Mỗi nút giữ một giá trị và một <b>con trỏ</b> tới nút sau. Các nút không cần nằm liền nhau trong bộ nhớ; chỉ cần biết nút đầu (head).", 0, {0: "head"})]
+    for i in range(at):
+        text = "Muốn tới nút thứ k phải đi lần lượt từ head theo các con trỏ: O(k), không nhảy thẳng như mảng." if i == 0 else "cur = cur.next."
+        s.append(st(f"Đi tới nút {vals[i]}", text, 1, {0: "head, cur"} if i == 0 else {0: "head", i: "cur"}, {i: "cur"}))
+    new = len(nodes)
+    nodes.append((str(value), at - 0.5, 1))
+    if at < len(vals):
+        edges.append((new, at))
+    s.append(st(f"Tạo nút {value}", "Nút mới nằm đâu cũng được trong bộ nhớ. Cho nó trỏ tới nút sau cur.", 3, {0: "head", at - 1: "cur", new: "mới"}, {new: "swap"}))
+    edges[:] = [e for e in edges if e != (at - 1, at)] + [(at - 1, new)]
+    s.append(st(f"Nối cur → {value}", "Đổi con trỏ của cur sang nút mới. Không phải dời phần tử nào: O(1) sau khi đã tới cur.", 4, {0: "head", at - 1: "cur", new: "mới"}, {new: "ok"}))
+    order = [nodes[i][0] for i in list_order(edges, 0)]
+    s.append(st("Hoàn tất", f"Danh sách bây giờ: <b>{' → '.join(order)}</b>. Mảng phải dời mọi phần tử phía sau: O(n).", 0, {0: "head"},
+                note="Đổi lại, danh sách liên kết không truy cập ngẫu nhiên được: tìm phần tử thứ k luôn tốn O(k)."))
+    return s
+
+
+def reverse_list(data=(3, 7, 1, 9, 4)):
+    vals = list(data)
+    nodes = [(str(v), i, 0) for i, v in enumerate(vals)]
+    edges = [(i, i + 1) for i in range(len(vals) - 1)]
+
+    def st(title, text, line, prev, cur, emarks=None):
+        ptr = {}
+        for name, i in (("prev", prev), ("cur", cur), ("next", cur + 1 if cur is not None and cur + 1 < len(vals) else None)):
+            if i is not None:
+                ptr[i] = f"{ptr[i]}, {name}" if i in ptr else name
+        return graph_step(title, text, line, nodes, list(edges), [], [], "", None, None, directed=True, pointers=ptr,
+                          marks={i: "sorted" for i in range(cur if cur is not None else len(vals))}, edgeMarks=emarks or {})
+
+    s = [st("Đảo ngược danh sách", "Đổi chiều từng con trỏ, đi từ trái sang phải. Cần ba con trỏ: <b>prev</b>, <b>cur</b> và <b>next</b> (để không mất phần còn lại).", 0, None, 0)]
+    for cur in range(len(vals)):
+        prev = cur - 1 if cur else None
+        edges[:] = [e for e in edges if e != (cur, cur + 1)]
+        if prev is not None:
+            edges.append((cur, prev))
+        k = len(edges) - 1
+        s.append(st(f"Đảo con trỏ của {vals[cur]}", f"Giữ next trước, rồi cho {vals[cur]} trỏ về {vals[prev] if prev is not None else 'null'}. Sau đó prev = cur, cur = next.", 3,
+                    prev, cur, {k: "cur"} if prev is not None else None))
+    order = [nodes[i][0] for i in list_order(edges, len(vals) - 1)]
+    s.append(st("Hoàn tất", f"Head mới là {vals[-1]}: <b>{' → '.join(order)}</b>. Một lượt duyệt, không tốn thêm bộ nhớ: O(n).", 4, len(vals) - 1, None))
+    return s
+
+
+def fast_slow():
+    # Nút 0..3 thành một hàng, rồi 3 → 4 → 5 → 6 → 3 tạo thành vòng.
+    nodes = [("1", 0, 0), ("2", 1, 0), ("3", 2, 0), ("4", 3, 0), ("5", 4, 0), ("6", 4, 1), ("7", 3, 1)]
+    edges = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 3)]
+    nxt = dict(edges)
+
+    def st(title, text, line, slow, fast, marks=None, note=None):
+        ptr = {slow: "chậm"}
+        ptr[fast] = f"{ptr[fast]}, nhanh" if fast in ptr else "nhanh"
+        return graph_step(title, text, line, nodes, edges, [], [], "", None, note, directed=True, pointers=ptr, marks=marks or {})
+
+    slow = fast = 0
+    s = [st("Danh sách có vòng không?", "Hai con trỏ cùng xuất phát: <b>chậm</b> đi 1 bước, <b>nhanh</b> đi 2 bước. Nếu có vòng, nhanh sẽ đuổi kịp chậm từ phía sau.", 0, slow, fast)]
+    while True:
+        slow, fast = nxt[slow], nxt[nxt[fast]]
+        s.append(st(f"Chậm tới {nodes[slow][0]}, nhanh tới {nodes[fast][0]}", "Mỗi lượt khoảng cách giữa hai con trỏ trong vòng giảm 1.", 2, slow, fast, {slow: "cur", fast: "swap"}))
+        if slow == fast:
+            break
+    s.append(st("Gặp nhau: có vòng!", f"Hai con trỏ gặp nhau ở nút {nodes[slow][0]}. Không có vòng thì nhanh đã chạm cuối danh sách. O(n) thời gian, O(1) bộ nhớ.", 3,
+                slow, fast, {slow: "ok"}, "Cũng cách này tìm được nút giữa danh sách: khi nhanh tới cuối, chậm đang ở giữa."))
+    return s
+
+
+def topo_sort():
+    names = ["Toán", "Lập trình", "CTDL", "Thuật toán", "CSDL", "Đồ án"]
+    letters = "ABCDEF"  # khối nhỏ chỉ ghi chữ cái; tên môn nằm trong lời giải thích
+    nodes = [(letters[i], x, y) for i, (x, y) in enumerate([(0, 0), (0, 2), (1, 1), (2, 0), (2, 2), (3, 1)])]
+    edges = [(0, 2), (1, 2), (0, 3), (2, 3), (2, 4), (3, 5), (4, 5)]
+    indeg = [0] * len(nodes)
+    for _, v in edges:
+        indeg[v] += 1
+    order, q = [], [i for i in range(len(nodes)) if indeg[i] == 0]
+
+    def st(title, text, line, cur=None, note=None):
+        ptr = {i: f"vào: {indeg[i]}" for i in range(len(nodes)) if i not in order and i != cur}
+        if cur is not None:
+            ptr[cur] = "lấy ra"
+        return graph_step(title, text, line, nodes, edges, order, q, "Hàng đợi", None, note, directed=True, pointers=ptr,
+                          edgeMarks={k: "dim" for k, (u, _) in enumerate(edges) if u in order})
+
+    legend = ", ".join(f"{letters[i]} = {n}" for i, n in enumerate(names))
+    s = [st("Học môn nào trước?", f"{legend}. Mũi tên X → Y nghĩa là phải học X trước Y. Đếm số mũi tên đi <b>vào</b> mỗi môn; môn nào bằng 0 thì học được ngay.", 1)]
+    while q:
+        u = q.pop(0)
+        s.append(st(f"Học {letters[u]} ({names[u]})", f"{names[u]} không còn môn nào phải học trước.", 3, u))
+        order.append(u)
+        freed = []
+        for a, b in edges:
+            if a == u:
+                indeg[b] -= 1
+                if indeg[b] == 0:
+                    q.append(b)
+                    freed.append(names[b])
+        s.append(st(f"Bỏ mũi tên từ {names[u]}", "Giảm số mũi tên vào của các môn kề sau." + (f" {', '.join(freed)} về 0: thêm vào hàng đợi." if freed else ""), 4))
+    s.append(st("Thứ tự học", f"<b>{' → '.join(names[i] for i in order)}</b>. Mỗi đỉnh và cạnh xét một lần: O(V + E).", 5,
+                note="Nếu còn môn chưa lấy ra được thì đồ thị có vòng: không có thứ tự hợp lệ."))
+    return s
+
+
+WGRAPH_NODES = [("A", 0, 1), ("B", 1, 0), ("C", 1, 2), ("D", 2, 0), ("E", 2, 2), ("F", 3, 1)]
+WGRAPH_EDGES = [(0, 1), (0, 2), (1, 2), (1, 3), (2, 4), (3, 4), (3, 5), (4, 5)]
+WGRAPH_W = [4, 1, 2, 5, 8, 1, 6, 3]
+
+
+def dijkstra():
+    nodes, edges, w = WGRAPH_NODES, WGRAPH_EDGES, WGRAPH_W
+    name = [l for l, _, _ in nodes]
+    INF = float("inf")
+    dist, parent, done = [INF] * len(nodes), [None] * len(nodes), []
+    dist[0] = 0
+
+    def st(title, text, line, cur=None, emarks=None, note=None):
+        ptr = {i: ("∞" if d == INF else str(d)) for i, d in enumerate(dist)}
+        tree = {k: "ok" for k, (u, v) in enumerate(edges) if parent[v] == u or parent[u] == v}
+        pq = sorted((i for i in range(len(nodes)) if i not in done and dist[i] < INF), key=lambda i: dist[i])
+        return graph_step(title, text, line, nodes, edges, done, pq, "Hàng đợi ưu tiên", cur, note, weights=w,
+                          pointers=ptr, edgeMarks={**tree, **(emarks or {})})
+
+    s = [st("Đường đi ngắn nhất", "Số trên cạnh là độ dài. Nhãn trên mỗi đỉnh là khoảng cách ngắn nhất <b>đã biết</b> từ A. Ban đầu A = 0, còn lại ∞.", 1)]
+    while len(done) < len(nodes):
+        u = min((i for i in range(len(nodes)) if i not in done), key=lambda i: dist[i])
+        if dist[u] == INF:
+            break
+        done.append(u)
+        s.append(st(f"Chốt {name[u]} = {dist[u]}", f"{name[u]} có khoảng cách nhỏ nhất trong số đỉnh chưa chốt, nên không đường nào ngắn hơn được nữa.", 3, u))
+        better = []
+        for k, (a, b) in enumerate(edges):
+            if u in (a, b):
+                v = b if a == u else a
+                if v not in done and dist[u] + w[k] < dist[v]:
+                    dist[v], parent[v] = dist[u] + w[k], u
+                    better.append(f"{name[v]} = {dist[v]}")
+        if better:
+            s.append(st(f"Cập nhật kề {name[u]}", f"Đi qua {name[u]} ngắn hơn: {', '.join(better)}.", 4, u))
+    s.append(st("Hoàn tất", f"Khoảng cách từ A: {', '.join(f'{name[i]} = {dist[i]}' for i in range(len(nodes)))}. Cạnh cam là cây đường đi ngắn nhất. O((V + E) log V) với hàng đợi ưu tiên.", 0,
+                note="Dijkstra cần cạnh không âm. Có cạnh âm thì dùng Bellman–Ford."))
+    return s
+
+
+def kruskal():
+    nodes, edges, w = WGRAPH_NODES, WGRAPH_EDGES, WGRAPH_W
+    name = [l for l, _, _ in nodes]
+    parent = list(range(len(nodes)))
+
+    def find(x):
+        while parent[x] != x:
+            x = parent[x]
+        return x
+
+    marks, total, taken = {}, 0, []
+
+    def st(title, text, line, note=None):
+        groups = {}
+        for i in range(len(nodes)):
+            groups.setdefault(find(i), []).append(name[i])
+        ptr = {i: f"nhóm {name[find(i)]}" for i in range(len(nodes))}
+        return graph_step(title, text, line, nodes, edges, [], [], "", None, note, weights=w, edgeMarks=dict(marks), pointers=ptr,
+                          marks={i: "sorted" for i in range(len(nodes)) if len(groups[find(i)]) > 1})
+
+    s = [st("Cây khung nhỏ nhất", "Nối mọi đỉnh với tổng độ dài nhỏ nhất. Cách của Kruskal: xét các cạnh từ ngắn đến dài, lấy cạnh nếu nó không tạo vòng. Mỗi đỉnh bắt đầu là một nhóm riêng.", 1)]
+    for k in sorted(range(len(edges)), key=lambda k: w[k]):
+        u, v = edges[k]
+        marks[k] = "cur"
+        s.append(st(f"Xét {name[u]}–{name[v]} ({w[k]})", f"{name[u]} thuộc nhóm {name[find(u)]}, {name[v]} thuộc nhóm {name[find(v)]}.", 2))
+        if find(u) != find(v):
+            parent[find(u)] = find(v)
+            marks[k], total = "ok", total + w[k]
+            taken.append(k)
+            s.append(st(f"Lấy {name[u]}–{name[v]}", "Hai nhóm khác nhau nên không tạo vòng: gộp hai nhóm lại (union).", 3))
+        else:
+            marks[k] = "dim"
+            s.append(st(f"Bỏ {name[u]}–{name[v]}", "Cùng một nhóm: thêm cạnh này sẽ tạo vòng.", 4))
+        if len(taken) == len(nodes) - 1:
+            break
+    s.append(st("Hoàn tất", f"Lấy {len(taken)} cạnh, tổng độ dài <b>{total}</b>. Sắp xếp cạnh O(E log E) là phần tốn nhất.", 5,
+                note="Cấu trúc nhóm (Union-Find) cho biết hai đỉnh đã nối với nhau chưa mà không phải duyệt đồ thị."))
+    return s
+
+
+def tree_layout(children, root):
+    """Toạ độ sàn cho cây: lá cách đều nhau theo hàng ngang, cha nằm giữa các con, độ sâu xuống dưới.
+    Trả về {nút: (x, y)} đã đổi sang trục isometric như bài duyệt cây."""
+    pos, leaf = {}, [0]
+
+    def walk(u, d):
+        kids = [c for c in children.get(u, []) if c is not None]
+        if not kids:
+            h = leaf[0]
+            leaf[0] += 1
+        else:
+            hs = [walk(c, d + 1) for c in kids]
+            h = sum(hs) / len(hs)
+        pos[u] = ((h + 2 * d) / 2, (2 * d - h) / 2)
+        return h
+
+    walk(root, 0)
+    return pos
+
+
+def hash_chaining(data=(15, 9, 22, 4, 30, 12, 26), target=22):
+    m = 7
+    keys = list(dict.fromkeys(data))  # bỏ khoá trùng
+    width = max(3, max(sum(1 for k in keys if k % m == b) for b in range(m)))
+    cells = [[None] * width for _ in range(m)]
+    rows, cols = [f"{b}" for b in range(m)], [f"{c}" for c in range(width)]
+    s = [grid_step("Bảng băm", f"Có {m} ô (bucket). Hàm băm h(k) = k mod {m} cho biết khoá nằm ở ô nào. Khoá trùng ô thì nối thành chuỗi trong cùng hàng.", 0,
+                   cells, rows, cols, ptr={})]
+    for k in keys:
+        b = k % m
+        c = next(i for i, v in enumerate(cells[b]) if v is None)
+        cells[b][c] = k
+        clash = f" Ô {b} đã có {c} khoá: nối vào cuối chuỗi (va chạm)." if c else ""
+        s.append(grid_step(f"Thêm {k}", f"h({k}) = {k} mod {m} = {b}.{clash}", 2, cells, rows, cols, {(b, c): "cur"}, ptr={(b, c): f"h = {b}"}))
+    b = target % m
+    s.append(grid_step(f"Tìm {target}", f"h({target}) = {b}: chỉ cần xem hàng {b}, không phải duyệt cả bảng.", 4, cells, rows, cols, {(b, i): "swap" for i in range(width) if cells[b][i] is not None},
+                       ptr={(b, 0): f"h = {b}"}))
+    for c in range(width):
+        if cells[b][c] is None:
+            break
+        hit = cells[b][c] == target
+        s.append(grid_step("Tìm thấy!" if hit else f"{cells[b][c]} ≠ {target}", f"So sánh với khoá thứ {c} trong chuỗi.", 5, cells, rows, cols,
+                           {(b, c): "ok" if hit else "cur"}, ptr={(b, c): "so sánh"}))
+        if hit:
+            break
+    else:
+        hit = False
+    if not hit:
+        s.append(grid_step("Không tìm thấy", f"Hết chuỗi ở hàng {b} mà không có {target}.", 5, cells, rows, cols, ptr={}))
+    s[-1]["note"] = "Chuỗi ngắn thì thêm và tìm trung bình O(1). Bảng đầy quá thì tăng số ô và băm lại."
+    return s
+
+
+def linear_probing(data=(15, 8, 26, 4, 37, 11, 48), target=37):
+    m = 11
+    keys = list(dict.fromkeys(data))[:8]  # bảng 11 ô: lấy tối đa 8 khoá để còn chỗ trống
+    table = [None] * m
+    cols = [str(i) for i in range(m)]
+
+    def st(title, text, line, marks=None, ptr=None, note=None):
+        return grid_step(title, text, line, [table], ["ô"], cols, marks, note, ptr=ptr or {})
+
+    s = [st("Dò tuyến tính", f"Chỉ một mảng {m} ô, h(k) = k mod {m}. Ô đã có khoá thì thử ô kế tiếp (vòng lại đầu khi hết mảng)."
+                             + (" Chỉ lấy 8 khoá đầu để bảng còn ô trống." if len(dict.fromkeys(data)) > 8 else ""), 0)]
+    for k in keys:
+        i = k % m
+        while table[i] is not None:
+            s.append(st(f"Ô {i} đã có {table[i]}", f"{k} không vào được ô {i}: thử ô {(i + 1) % m}.", 3, {(0, i): "swap"}, {(0, i): f"thử {i}"}))
+            i = (i + 1) % m
+        table[i] = k
+        s.append(st(f"Thêm {k} vào ô {i}", f"h({k}) = {k % m}." + (" Đã dò sang ô trống gần nhất." if i != k % m else ""), 2, {(0, i): "cur"}, {(0, i): f"{k}"}))
+    i = target % m
+    while table[i] is not None and table[i] != target:
+        s.append(st(f"Tìm {target}: ô {i} là {table[i]}", "Chưa phải: dò tiếp sang phải.", 5, {(0, i): "cur"}, {(0, i): f"thử {i}"}))
+        i = (i + 1) % m
+    found = table[i] == target
+    s.append(st("Tìm thấy!" if found else "Không tìm thấy", f"{target} ở ô {i}." if found else f"Gặp ô trống {i}: {target} không có trong bảng.", 5,
+                {(0, i): "ok"} if found else {}, {(0, i): str(target)} if found else {},
+                "Khoá dồn thành cụm thì dò lâu hơn; vì vậy bảng thường chỉ được đầy khoảng 70% rồi phải mở rộng."))
+    return s
+
+
+def heap_layout(n):
+    pos = tree_layout({i: [c for c in (2 * i + 1, 2 * i + 2) if c < n] for i in range(n)}, 0) if n else {}
+    return [pos[i] for i in range(n)]
+
+
+def binary_heap(data=(4, 9, 2, 7, 8, 1, 6)):
+    vals = list(data)[:15]  # tối đa 4 tầng cho vừa khung
+    full = heap_layout(len(vals))  # toạ độ của cây đầy đủ, để nút không nhảy chỗ khi thêm
+    a = []
+
+    def st(title, text, line, marks=None, ptr=None, note=None):
+        nodes = [(str(v), *full[i]) for i, v in enumerate(a)]
+        edges = [((i - 1) // 2, i) for i in range(1, len(a))]
+        return graph_step(title, text, line, nodes, edges, [], [], "", None, note, marks=marks or {}, pointers=ptr or {})
+
+    s = [st("Đống max", "Cây nhị phân đầy đủ, lưu trong mảng: con của ô i là 2i+1 và 2i+2. Quy tắc: cha luôn ≥ con, nên số lớn nhất nằm ở gốc.", 0)]
+    for v in vals:
+        a.append(v)
+        i = len(a) - 1
+        s.append(st(f"Thêm {v}", "Đặt vào chỗ trống đầu tiên ở tầng dưới cùng, rồi so với cha.", 1, {i: "cur"}, {i: "mới"}))
+        while i and a[(i - 1) // 2] < a[i]:
+            p = (i - 1) // 2
+            a[p], a[i] = a[i], a[p]
+            s.append(st(f"Đẩy {a[p]} lên", f"{a[p]} lớn hơn cha {a[i]}: đổi chỗ.", 3, {p: "swap", i: "swap"}, {p: "mới", i: "cha cũ"}))
+            i = p
+    s.append(st("Hoàn tất", f"Gốc là số lớn nhất: <b>{a[0]}</b>. Mỗi lần thêm chỉ đi lên một đường từ lá tới gốc: O(log n).", 0, {0: "ok"}, {0: "gốc"},
+                "Lấy số lớn nhất: đưa phần tử cuối lên gốc rồi đẩy xuống, cũng O(log n). Đây là hàng đợi ưu tiên."))
+    return s
+
+
+def bst(data=(50, 30, 70, 20, 40, 60, 80, 35), target=35):
+    keys = list(dict.fromkeys(data))
+    left, right = {}, {}
+    for k in keys[1:]:  # dựng trước cây đầy đủ để lấy toạ độ cố định
+        u = keys[0]
+        while True:
+            side = left if k < u else right
+            if u not in side:
+                side[u] = k
+                break
+            u = side[u]
+    pos = tree_layout({u: [left.get(u), right.get(u)] for u in keys}, keys[0])
+    idx = {k: i for i, k in enumerate(keys)}
+    shown = []
+
+    def st(title, text, line, marks=None, ptr=None, note=None):
+        nodes = [(str(k), *pos[k]) for k in keys[:len(shown)]]
+        edges = [(idx[u], idx[c]) for u in shown for c in (left.get(u), right.get(u)) if c in shown]
+        return graph_step(title, text, line, nodes, edges, [], [], "", None, note, marks=marks or {}, pointers=ptr or {})
+
+    s = [st("Cây nhị phân tìm kiếm", "Mỗi nút: mọi số bên <b>trái</b> nhỏ hơn, mọi số bên <b>phải</b> lớn hơn. Nhờ vậy tìm kiếm chỉ đi một đường từ gốc xuống.", 0)]
+    for k in keys:
+        path, u = [], keys[0]
+        while shown and u in shown:
+            path.append(f"{k} {'<' if k < u else '>'} {u}")
+            u = (left if k < u else right).get(u)
+        shown.append(k)
+        s.append(st(f"Chèn {k}", ("Đi xuống: " + ", ".join(path) + ".") if path else "Cây rỗng: nút đầu tiên là gốc.", 2, {idx[k]: "cur"}, {idx[k]: "mới"}))
+    u, steps = keys[0], 0
+    while u is not None:
+        steps += 1
+        if u == target:
+            s.append(st("Tìm thấy!", f"{target} ở độ sâu {steps - 1}, chỉ {steps} lần so sánh.", 4, {idx[u]: "ok"}, {idx[u]: "tìm"}))
+            break
+        s.append(st(f"So sánh {target} với {u}", f"{target} {'<' if target < u else '>'} {u}: đi sang {'trái' if target < u else 'phải'}.", 3, {idx[u]: "cur"}, {idx[u]: "tìm"}))
+        u = (left if target < u else right).get(u)
+    else:
+        s.append(st("Không tìm thấy", f"Đi tới chỗ trống: {target} không có trong cây.", 3))
+    s[-1]["note"] = "Cây cân bằng thì cao O(log n). Chèn số đã sắp xếp sẽ thành một đường dài O(n): khi đó cần cây tự cân bằng (AVL, đỏ–đen)."
+    return s
+
+
+def trie(words=("CAT", "CAR", "CUP", "DO", "DOG"), target="CAR"):
+    kids, label, end = {0: []}, {0: "•"}, set()
+    path_of = {}
+    for w in words:  # dựng trước để lấy toạ độ cố định
+        u = 0
+        for ch in w:
+            nxt = next((c for c in kids[u] if label[c] == ch), None)
+            if nxt is None:
+                nxt = len(label)
+                label[nxt], kids[nxt] = ch, []
+                kids[u].append(nxt)
+            u = nxt
+        path_of[w] = u
+    pos = tree_layout(kids, 0)
+    shown, ends = {0}, set()
+
+    def st(title, text, line, marks=None, ptr=None, note=None):
+        order = sorted(shown)
+        nodes = [(label[u], *pos[u]) for u in order]
+        at = {u: i for i, u in enumerate(order)}
+        edges = [(at[u], at[c]) for u in order for c in kids[u] if c in shown]
+        m = {at[u]: "sorted" for u in ends}
+        m.update({at[u]: v for u, v in (marks or {}).items()})
+        return graph_step(title, text, line, nodes, edges, [], [], "", None, note, marks=m, pointers={at[u]: v for u, v in (ptr or {}).items()})
+
+    s = [st("Cây tiền tố (trie)", "Mỗi cạnh là một chữ cái; đi từ gốc xuống ghép thành từ. Các từ chung phần đầu dùng chung nút. Nút tô nhạt là nơi một từ kết thúc.", 0)]
+    for w in words:
+        u, new = 0, []
+        for ch in w:
+            u = next(c for c in kids[u] if label[c] == ch)
+            if u not in shown:
+                shown.add(u)
+                new.append(ch)
+        ends.add(u)
+        share = len(w) - len(new)
+        s.append(st(f"Thêm “{w}”", (f"Dùng lại {share} chữ đầu đã có. " if share else "") + (f"Tạo nút mới cho: {', '.join(new)}." if new else "Không cần nút mới, chỉ đánh dấu kết thúc từ."),
+                    2, {u: "cur"}, {u: w}))
+    u = 0
+    for i, ch in enumerate(target):
+        u = next((c for c in kids[u] if label[c] == ch and c in shown), None)
+        if u is None:
+            s.append(st("Không tìm thấy", f"Không có cạnh “{ch}”.", 4))
+            return s
+        s.append(st(f"Tìm “{target}”: theo chữ {ch}", f"Đã khớp “{target[:i + 1]}”.", 3, {u: "cur"}, {u: target[:i + 1]}))
+    found = u in ends
+    s.append(st("Tìm thấy!" if found else "Chỉ là tiền tố", f"Tìm một từ dài L chữ chỉ tốn O(L), không phụ thuộc có bao nhiêu từ." if found else f"“{target}” là phần đầu của từ khác, không phải một từ.",
+                4, {u: "ok"} if found else {}, {u: target}, "Ô gợi ý của bàn phím và ô tìm kiếm dùng trie để liệt kê nhanh các từ có cùng tiền tố."))
+    return s
+
+
+def subsets(data=(2, 5, 8)):
+    a = list(dict.fromkeys(data))[:3]  # 3 số → 8 tập con, đủ để thấy cây lựa chọn
+    found = []
+    s = [step("Liệt kê tập con", f"Với mỗi số trong {', '.join(map(str, a))}: hoặc <b>lấy</b>, hoặc <b>bỏ</b>. Thử nhánh lấy trước, xong thì quay lui thử nhánh bỏ."
+              + (" Chỉ dùng 3 số đầu." if len(dict.fromkeys(data)) > 3 else ""), 0, a)]
+
+    def go(i, chosen):
+        decided = {**{j: "dim" for j in range(i)}, **{j: "ok" for j in chosen}}
+        if i == len(a):
+            found.append([a[j] for j in chosen])
+            s[-1]["title"] += f" → {{{', '.join(map(str, found[-1]))}}}"
+            s[-1]["text"] += f" Đủ {len(a)} lựa chọn: được tập con thứ {len(found)}."
+            return
+        s.append(step(f"Lấy {a[i]}", "Đi theo nhánh có số này.", 2, a, {**decided, i: "ok"}, ptr={"i": i}))
+        go(i + 1, chosen + [i])
+        s.append(step(f"Bỏ {a[i]}", "Quay lui: thử nhánh không có số này.", 3, a, {**decided, i: "dim"}, ptr={"i": i}))
+        go(i + 1, chosen)
+
+    go(0, [])
+    s.append(step("Hoàn tất", f"Có <b>{len(found)}</b> = 2^{len(a)} tập con. Mỗi số có 2 lựa chọn nên luôn là O(2ⁿ).", 0, a,
+                  note="Quay lui = thử một lựa chọn, đi tiếp đến cùng, rồi hoàn tác lựa chọn đó để thử cái khác."))
+    return s
+
+
+def permutations(data=(1, 2, 3)):
+    a = list(dict.fromkeys(data))[:3]
+    perm, used, found = [], [False] * len(a), []
+    s = [step("Liệt kê hoán vị", f"Xếp {', '.join(map(str, a))} theo mọi thứ tự. Mỗi vị trí chọn một số chưa dùng; đầy thì ghi lại và quay lui."
+              + (" Chỉ dùng 3 số đầu." if len(dict.fromkeys(data)) > 3 else ""), 0, [])]
+
+    def go():
+        for i, v in enumerate(a):
+            if used[i]:
+                continue
+            used[i] = True
+            perm.append(v)
+            if len(perm) == len(a):
+                found.append(list(perm))
+                s.append(step(f"Hoán vị {len(found)}: {' '.join(map(str, perm))}", "Đã đủ chỗ: ghi lại, rồi quay lui thử số khác ở vị trí trước.", 3, perm,
+                              span(0, len(perm), "sorted"), ptr={"mới": len(perm) - 1}))
+            else:
+                s.append(step(f"Đặt {v} vào vị trí {len(perm) - 1}", f"Các số còn lại: {', '.join(str(x) for j, x in enumerate(a) if not used[j]) or 'không còn'}.", 2,
+                              perm, {len(perm) - 1: "cur"}, ptr={"mới": len(perm) - 1}))
+                go()
+            perm.pop()
+            used[i] = False
+
+    go()
+    s.append(step("Hoàn tất", f"Có <b>{len(found)}</b> = {len(a)}! hoán vị. Số cách tăng rất nhanh: 10 số đã có 3,6 triệu: O(n!).", 0, found[-1], span(0, len(a), "sorted")))
+    return s
+
+
+def n_queens(n=4):
+    cells = [[None] * n for _ in range(n)]
+    rows, cols = [str(i) for i in range(n)], [str(i) for i in range(n)]
+    queens = []
+    s = [grid_step(f"{n} quân hậu", f"Đặt {n} quân hậu lên bàn cờ {n} × {n} sao cho không con nào ăn được con nào (cùng hàng, cột hoặc đường chéo). Mỗi hàng đặt đúng một con.",
+                   0, cells, rows, cols, ptr={})]
+
+    def attacker(r, c):
+        return next(((qr, qc) for qr, qc in queens if qc == c or abs(qr - r) == abs(qc - c)), None)
+
+    def place(r):
+        if r == n:
+            return True
+        for c in range(n):
+            hit = attacker(r, c)
+            if hit:
+                s.append(grid_step(f"({r}, {c}) bị khống chế", f"Hậu ở ({hit[0]}, {hit[1]}) ăn được ô này.", 2, cells, rows, cols, {hit: "swap"}, ptr={(r, c): "bị ăn"}))
+                continue
+            cells[r][c] = "Q"
+            queens.append((r, c))
+            s.append(grid_step(f"Đặt hậu ở ({r}, {c})", f"Hàng {r} an toàn ở cột {c}. Sang hàng {r + 1}.", 3, cells, rows, cols, {(r, c): "cur"}, ptr={(r, c): "hậu"}))
+            if place(r + 1):
+                return True
+            cells[r][c] = None
+            queens.pop()
+            s.append(grid_step(f"Gỡ hậu ở ({r}, {c})", f"Hàng {r + 1} không còn ô nào đặt được: quay lui, thử cột khác ở hàng {r}.", 4, cells, rows, cols, ptr={(r, c): "gỡ"}))
+        return False
+
+    place(0)
+    s.append(grid_step("Hoàn tất", f"Đặt xong: {', '.join(f'({r}, {c})' for r, c in queens)}. Nhờ cắt sớm những nhánh hỏng, ta không phải thử hết {n}^{n} cách.", 0, cells, rows, cols,
+                       {q: "ok" for q in queens}, ptr={}))
+    return s
+
+
+MAZE = ["S.#..",
+        ".#..#",
+        "...#.",
+        "#.#..",
+        "....E"]
+
+
+def maze():
+    g = [list(r) for r in MAZE]
+    h, w = len(g), len(g[0])
+    cells = [["#" if ch == "#" else None for ch in row] for row in g]
+    rows, cols = [str(i) for i in range(h)], [str(i) for i in range(w)]
+    dead, path = set(), []
+    s = [grid_step("Tìm đường ra mê cung", "Khối # là tường. Từ góc (0, 0) tìm đường tới góc (4, 4). Thử lần lượt: phải, xuống, trái, lên; đường cụt thì quay lui.", 0, cells, rows, cols, ptr={})]
+
+    def marks():
+        return {**{p: "dim" for p in dead}, **{p: "cur" for p in path}}
+
+    def go(r, c):
+        path.append((r, c))
+        cells[r][c] = len(path)
+        if (r, c) == (h - 1, w - 1):
+            return True
+        s.append(grid_step(f"Đi tới ({r}, {c})", f"Bước {len(path)} trên đường đang thử.", 2, cells, rows, cols, marks(), ptr={(r, c): "đang ở"}))
+        for dr, dc in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < h and 0 <= nc < w and cells[nr][nc] is None:
+                if go(nr, nc):
+                    return True
+        path.pop()
+        dead.add((r, c))
+        s.append(grid_step(f"({r}, {c}) là đường cụt", "Không còn hướng nào mới: quay lui về ô trước.", 3, cells, rows, cols, marks(), ptr={(r, c): "cụt"}))
+        return False
+
+    go(0, 0)
+    s.append(grid_step("Ra được!", f"Đường đi dài {len(path)} ô (các khối cam). Khối mờ là đường cụt đã thử. Mỗi ô đi vào tối đa một lần: O(số ô).", 4, cells, rows, cols,
+                       {**{p: "dim" for p in dead}, **{p: "ok" for p in path}}, ptr={path[-1]: "lối ra"},
+                       note="Quay lui (DFS) tìm được một đường, chưa chắc ngắn nhất. Muốn ngắn nhất thì dùng BFS."))
+    return s
+
+
+def knapsack():
+    items = [("A", 1, 1), ("B", 3, 4), ("C", 4, 5), ("D", 2, 3)]  # (tên, cân nặng, giá trị)
+    cap = 5
+    n = len(items)
+    dp = [[None] * (cap + 1) for _ in range(n + 1)]
+    rows, cols = ["∅", *[x[0] for x in items]], [str(c) for c in range(cap + 1)]
+    legend = ", ".join(f"{name}: {wt} kg, {val} điểm" for name, wt, val in items)
+    s = [grid_step("Cái túi", f"Túi chở được {cap} kg. Đồ vật: {legend}. Chọn để tổng điểm lớn nhất. dp[i][c] = điểm tốt nhất khi chỉ dùng i món đầu và sức chứa c.", 0, dp, rows, cols)]
+    dp[0] = [0] * (cap + 1)
+    s.append(grid_step("Chưa có món nào", "Không có đồ vật thì được 0 điểm với mọi sức chứa.", 1, dp, rows, cols, {(0, c): "sorted" for c in range(cap + 1)}))
+    for i, (name, wt, val) in enumerate(items, 1):
+        for c in range(cap + 1):
+            skip = dp[i - 1][c]
+            take = dp[i - 1][c - wt] + val if wt <= c else None
+            dp[i][c] = max(skip, take) if take is not None else skip
+            why = f"bỏ {name}: {skip}" + (f", lấy {name}: dp[{i - 1}][{c - wt}] + {val} = {take}" if take is not None else f"; {name} nặng {wt} kg, không vừa")
+            m = {(i - 1, c): "swap", (i, c): "cur"}
+            if take is not None:
+                m[(i - 1, c - wt)] = "swap"
+            s.append(grid_step(f"dp[{i}][{c}] = {dp[i][c]}", why + ".", 3, dp, rows, cols, m))
+    picks, c = [], cap
+    for i in range(n, 0, -1):
+        if dp[i][c] != dp[i - 1][c]:
+            picks.append(items[i - 1][0])
+            c -= items[i - 1][1]
+    s.append(grid_step("Kết quả", f"Được tối đa <b>{dp[n][cap]}</b> điểm bằng cách lấy {', '.join(reversed(picks))}. Bảng (n+1) × (W+1): O(n × W).", 4, dp, rows, cols, {(n, cap): "ok"},
+                       "Lấy món có điểm/kg cao nhất trước (tham lam) không phải lúc nào cũng đúng với bài này."))
+    return s
+
+
+def lis(data=(3, 1, 8, 2, 5, 9, 4, 7)):
+    a = list(data)
+    dp, prev = [1] * len(a), [-1] * len(a)
+    s = [step("Dãy con tăng dài nhất", "Chọn các số (giữ nguyên thứ tự, không cần liền nhau) tạo thành dãy tăng dài nhất. dp[i] = độ dài dãy tăng dài nhất kết thúc ở a[i].", 0, a)]
+    for i in range(len(a)):
+        for j in range(i):
+            if a[j] < a[i] and dp[j] + 1 > dp[i]:
+                dp[i], prev[i] = dp[j] + 1, j
+        j = prev[i]
+        why = f"Nối sau a[{j}] = {a[j]} (dp = {dp[j]}): dp[{i}] = {dp[i]}." if j >= 0 else "Không có số nhỏ hơn đứng trước: dp = 1."
+        s.append(step(f"dp[{i}] = {dp[i]}", f"Xét mọi số đứng trước a[{i}] = {a[i]} mà nhỏ hơn nó. {why}", 3, a,
+                      {**({j: "swap"} if j >= 0 else {}), i: "cur"}))
+        s[-1]["view"]["pointers"] = {k: f"dp={dp[k]}" for k in range(i + 1)}  # nhiều ô cùng giá trị dp nên gán theo chỉ số
+    end = max(range(len(a)), key=lambda k: dp[k])
+    seq, k = [], end
+    while k >= 0:
+        seq.append(k)
+        k = prev[k]
+    seq.reverse()
+    s.append(step("Kết quả", f"Dài nhất là <b>{dp[end]}</b>: {', '.join(str(a[k]) for k in seq)}. Hai vòng lặp: O(n²).", 4, a, {k: "ok" for k in seq},
+                  "Có cách O(n log n) dùng tìm kiếm nhị phân trên một mảng phụ."))
+    s[-1]["view"]["pointers"] = {k: f"dp={dp[k]}" for k in seq}
     return s
 
 
@@ -425,10 +1012,13 @@ def coin_change(coins=(1, 2, 5), amount=11):
     return s
 
 
-def grid_step(title, text, line, cells, rows, cols, marks=None, note=None):
+def grid_step(title, text, line, cells, rows, cols, marks=None, note=None, ptr=None):
+    """ptr: {(hàng, cột): tên}; bỏ trống thì ô đang tính có nhãn dp[r][c], ô kết quả ('ok' duy nhất) có nhãn "kết quả"."""
     marks = marks or {}
-    # Ô đang tính có nhãn dp[r][c]; ô kết quả ('ok' ở bước cuối) có nhãn "kết quả".
-    pointers = {f"{r},{c}": f"dp[{r}][{c}]" if m == "cur" else "kết quả" for (r, c), m in marks.items() if m == "cur" or (m == "ok" and len(marks) == 1)}
+    if ptr is not None:
+        pointers = {f"{r},{c}": name for (r, c), name in ptr.items()}
+    else:
+        pointers = {f"{r},{c}": f"dp[{r}][{c}]" if m == "cur" else "kết quả" for (r, c), m in marks.items() if m == "cur" or (m == "ok" and len(marks) == 1)}
     return {"title": title, "text": text, "line": line, "note": note,
             "view": {"type": "grid", "cells": [list(r) for r in cells], "rows": rows, "cols": cols,
                      "marks": {f"{r},{c}": m for (r, c), m in marks.items()}, "pointers": pointers}}
@@ -692,6 +1282,17 @@ LESSONS = [
         "push(x):", "  đặt x lên đỉnh", "pop():", "  lấy ra phần tử ở đỉnh"]},
     {"id": "queue", "group": "Cấu trúc dữ liệu", "title": "Hàng đợi (Queue)", "tag": "Queue", "steps": queue, "inputs": {"data": [4, 7, 2, 9]}, "code": [
         "enqueue(x):", "  thêm x vào cuối", "dequeue():", "  lấy ra phần tử ở đầu"]},
+    {"id": "linked-list", "group": "Danh sách liên kết", "title": "Danh sách liên kết đơn", "tag": "Linked list", "steps": linked_list, "inputs": {"data": [3, 7, 1, 9]}, "code": [
+        "Nút = {giá trị, next}", "cur = head; lặp k-1 lần: cur = cur.next", "", "mới = Nút(x)", "mới.next = cur.next; cur.next = mới"]},
+    {"id": "reverse-list", "group": "Danh sách liên kết", "title": "Đảo ngược danh sách", "tag": "Đảo ngược", "steps": reverse_list, "inputs": {"data": [3, 7, 1, 9, 4]}, "code": [
+        "reverse(head):", "  prev = null, cur = head", "  while cur:", "    next = cur.next; cur.next = prev; prev = cur; cur = next", "  return prev"]},
+    {"id": "fast-slow", "group": "Danh sách liên kết", "title": "Con trỏ nhanh và chậm", "tag": "Nhanh – chậm", "steps": fast_slow, "inputs": {}, "code": [
+        "has_cycle(head):", "  chậm = nhanh = head", "  lặp: chậm = chậm.next; nhanh = nhanh.next.next", "    if chậm == nhanh: return có vòng",
+        "  (nhanh chạm null: không có vòng)"]},
+    {"id": "hash-chaining", "group": "Bảng băm", "title": "Bảng băm", "tag": "Hash table", "steps": hash_chaining, "inputs": {"data": [15, 9, 22, 4, 30, 12, 26], "target": 22}, "code": [
+        "h(k) = k mod m", "", "thêm(k):", "  nối k vào chuỗi ở ô h(k)", "tìm(k):", "  duyệt chuỗi ở ô h(k)"]},
+    {"id": "linear-probing", "group": "Bảng băm", "title": "Dò tuyến tính", "tag": "Dò tuyến tính", "steps": linear_probing, "inputs": {"data": [15, 8, 26, 4, 37, 11, 48], "target": 37}, "code": [
+        "thêm(k):", "  i = k mod m", "  while ô i có khoá: i = (i + 1) mod m", "  (thử ô kế tiếp)", "", "tìm(k): dò như thêm, dừng khi gặp k hoặc ô trống"]},
     {"id": "bfs", "group": "Đồ thị và cây", "title": "BFS (duyệt theo chiều rộng)", "tag": "BFS", "steps": bfs, "inputs": {}, "code": [
         "bfs(đồ thị, s):", "  q = [s], đánh dấu s", "  while q còn phần tử:", "    u = lấy ra từ đầu q",
         "    for v kề u chưa đánh dấu:", "      đánh dấu v, thêm v vào cuối q"]},
@@ -700,6 +1301,22 @@ LESSONS = [
         "    thăm u", "    đẩy các v kề u chưa thăm lên st"]},
     {"id": "tree-inorder", "group": "Đồ thị và cây", "title": "Duyệt cây nhị phân", "tag": "Duyệt cây", "steps": tree_inorder, "inputs": {}, "code": [
         "inorder(nút):", "  if nút có con trái: inorder(con trái)", "  thăm nút", "  if nút có con phải: inorder(con phải)"]},
+    {"id": "topo-sort", "group": "Đồ thị và cây", "title": "Sắp xếp tô-pô", "tag": "Tô-pô", "steps": topo_sort, "inputs": {}, "code": [
+        "topo(đồ thị):", "  vào[v] = số mũi tên vào v", "  q = các đỉnh có vào = 0", "  lặp: u = lấy ra từ q, thêm u vào kết quả",
+        "    với mỗi u → v: vào[v] -= 1; nếu bằng 0 thì thêm v vào q", "  return kết quả"]},
+    {"id": "dijkstra", "group": "Đồ thị và cây", "title": "Đường đi ngắn nhất (Dijkstra)", "tag": "Dijkstra", "steps": dijkstra, "inputs": {}, "code": [
+        "dijkstra(đồ thị, s):", "  d[s] = 0, còn lại ∞", "  while còn đỉnh chưa chốt:", "    u = đỉnh chưa chốt có d nhỏ nhất; chốt u",
+        "    với mỗi cạnh u–v: d[v] = min(d[v], d[u] + w)"]},
+    {"id": "kruskal", "group": "Đồ thị và cây", "title": "Cây khung nhỏ nhất (Kruskal)", "tag": "Kruskal", "steps": kruskal, "inputs": {}, "code": [
+        "kruskal(đồ thị):", "  mỗi đỉnh là một nhóm", "  for cạnh u–v theo độ dài tăng dần:", "    if find(u) ≠ find(v): lấy cạnh, union(u, v)",
+        "    else: bỏ (sẽ tạo vòng)", "  return các cạnh đã lấy"]},
+    {"id": "binary-heap", "group": "Cây", "title": "Đống nhị phân (heap)", "tag": "Heap", "steps": binary_heap, "inputs": {"data": [4, 9, 2, 7, 8, 1, 6]}, "code": [
+        "thêm(x):", "  đặt x vào cuối mảng (lá mới)", "  i = vị trí của x", "  while i > 0 và a[cha(i)] < a[i]: đổi chỗ, i = cha(i)"]},
+    {"id": "bst", "group": "Cây", "title": "Cây nhị phân tìm kiếm", "tag": "BST", "steps": bst, "inputs": {"data": [50, 30, 70, 20, 40, 60, 80, 35], "target": 35}, "code": [
+        "chèn(k):", "  u = gốc", "  đi trái nếu k < u, phải nếu k > u, tới chỗ trống thì đặt k", "tìm(k):", "  if k == u: tìm thấy; trái nếu k < u, phải nếu k > u"]},
+    {"id": "trie", "group": "Cây", "title": "Cây tiền tố (trie)", "tag": "Trie", "steps": trie, "inputs": {}, "code": [
+        "thêm(từ):", "  u = gốc", "  với mỗi chữ c: đi theo cạnh c (tạo nếu chưa có); đánh dấu cuối từ",
+        "tìm(từ):", "  với mỗi chữ c: đi theo cạnh c; thiếu cạnh thì không có; cuối cùng xem có dấu cuối từ"]},
     {"id": "fib-memo", "group": "Quy hoạch động", "title": "Ghi nhớ (Fibonacci)", "tag": "Ghi nhớ", "steps": fib_memo, "inputs": {}, "code": [
         "bảng = [0, 1]", "fib(n):", "  if n trong bảng: return bảng[n]", "  bảng[n] = fib(n-1) + fib(n-2)", "  return bảng[n]"]},
     {"id": "coin-change", "group": "Quy hoạch động", "title": "Đổi tiền", "tag": "Đổi tiền", "steps": coin_change, "inputs": {}, "code": [
@@ -709,6 +1326,18 @@ LESSONS = [
     {"id": "edit-distance", "group": "Quy hoạch động", "title": "Khoảng cách chỉnh sửa", "tag": "Edit distance", "steps": edit_distance, "inputs": {}, "code": [
         "edit(a, b):", "  dp[i][0] = i, dp[0][j] = j", "  for mỗi ô (i, j):", "    if a[i] == b[j]: dp[i][j] = dp[i-1][j-1]",
         "    else: dp[i][j] = 1 + min(xoá, chèn, thay)", "  return dp[m][n]"]},
+    {"id": "knapsack", "group": "Quy hoạch động", "title": "Cái túi (knapsack)", "tag": "Knapsack", "steps": knapsack, "inputs": {}, "code": [
+        "knapsack(đồ, W):", "  dp[0][c] = 0", "  for mỗi món i (nặng w, điểm v), mỗi sức chứa c:", "    dp[i][c] = max(dp[i-1][c], dp[i-1][c-w] + v)", "  return dp[n][W]"]},
+    {"id": "lis", "group": "Quy hoạch động", "title": "Dãy con tăng dài nhất", "tag": "LIS", "steps": lis, "inputs": {"data": [3, 1, 8, 2, 5, 9, 4, 7]}, "code": [
+        "lis(a):", "  dp[i] = 1 với mọi i", "  for i từ 0 đến n-1:", "    dp[i] = 1 + max(dp[j]) với j < i và a[j] < a[i]", "  return max(dp)"]},
+    {"id": "subsets", "group": "Quay lui", "title": "Liệt kê tập con", "tag": "Tập con", "steps": subsets, "inputs": {"data": [2, 5, 8]}, "code": [
+        "subsets(i, đã chọn):", "  if i == n: ghi lại đã chọn; return", "  subsets(i+1, đã chọn + a[i])    # lấy", "  subsets(i+1, đã chọn)           # bỏ"]},
+    {"id": "permutations", "group": "Quay lui", "title": "Liệt kê hoán vị", "tag": "Hoán vị", "steps": permutations, "inputs": {"data": [1, 2, 3]}, "code": [
+        "permute(p):", "  for mỗi số x chưa dùng:", "    thêm x vào p; nếu p chưa đủ thì permute(p)", "    (đủ thì ghi lại); bỏ x khỏi p   # quay lui"]},
+    {"id": "n-queens", "group": "Quay lui", "title": "N quân hậu", "tag": "N-Queens", "steps": n_queens, "inputs": {}, "code": [
+        "place(r):", "  if r == n: xong", "  for mỗi cột c: if (r, c) bị ăn: bỏ qua", "    đặt hậu ở (r, c); if place(r+1): xong", "    gỡ hậu ở (r, c)   # quay lui"]},
+    {"id": "maze", "group": "Quay lui", "title": "Tìm đường trong mê cung", "tag": "Mê cung", "steps": maze, "inputs": {}, "code": [
+        "go(ô):", "  if ô là lối ra: xong", "  đánh dấu ô, thử phải, xuống, trái, lên", "  hết hướng: bỏ đánh dấu, quay lui", "  return đường đã đi"]},
 ]
 BY_ID = {l["id"]: l for l in LESSONS}
 

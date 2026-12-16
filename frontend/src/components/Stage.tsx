@@ -138,7 +138,7 @@ function bigoScene({ n, focus, counts }: BigOView): Scene {
 // Đồ thị: mỗi đỉnh là một khối thấp đặt trên sàn theo toạ độ lưới, cạnh là đường kẻ trên sàn.
 const SP = 120, NW = 44, NH = 30
 
-function graphScene({ nodes, edges, marks, pointers = {} }: GraphView): Scene {
+function graphScene({ nodes, edges, marks, pointers = {}, directed, weights, edgeMarks }: GraphView): Scene {
   const bb = bounds()
   const pos = nodes.map(n => [n.x * SP, n.y * SP] as const)
   const xs = pos.map(p => p[0]), ys = pos.map(p => p[1])
@@ -149,10 +149,27 @@ function graphScene({ nodes, edges, marks, pointers = {} }: GraphView): Scene {
   const floor = (
     <g className="slab">
       <g transform={`translate(${proj(x0, y0, 0).join(' ')})`}><Box w={w} d={d} h={20} z={-20} /></g>
-      {edges.map(([u, v]) => {
+      {edges.map(([u, v], k) => {
         const [x1, y1] = proj(...c(u)), [x2, y2] = proj(...c(v))
-        const on = marks[u] === 'sorted' && marks[v] !== undefined || marks[v] === 'sorted' && marks[u] !== undefined
-        return <line key={`${u}-${v}`} x1={x1} y1={y1} x2={x2} y2={y2} className={cn('edge', on && 'on')} />
+        // Có edgeMarks thì backend tự chọn màu từng cạnh; không thì sáng khi đã đi qua một đầu.
+        const em = edgeMarks?.[k]
+        const on = edgeMarks ? em !== undefined && em !== 'dim'
+          : marks[u] === 'sorted' && marks[v] !== undefined || marks[v] === 'sorted' && marks[u] !== undefined
+        // Cạnh có hướng: lùi điểm cuối ra khỏi khối đích để mũi tên không bị khối che.
+        const len = Math.hypot(x2 - x1, y2 - y1) || 1, back = directed ? 40 / len : 0
+        const ex = x2 - (x2 - x1) * back, ey = y2 - (y2 - y1) * back
+        return (
+          <g key={`${u}-${v}`}>
+            <line x1={x1} y1={y1} x2={ex} y2={ey} className={cn('edge', on && 'on', em === 'dim' && 'dim', em === 'cur' && 'cur')}
+              markerEnd={directed ? `url(#${on ? 'arrow-on' : 'arrow'})` : undefined} />
+            {weights?.[k] != null && (
+              <g className="weight">
+                <rect x={(x1 + x2) / 2 - 13} y={(y1 + y2) / 2 - 10} width="26" height="20" rx="6" />
+                <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 + 4.5}>{weights[k]}</text>
+              </g>
+            )}
+          </g>
+        )
       })}
     </g>
   )
@@ -183,7 +200,7 @@ const CW = 50, CG = 8
 
 function gridScene({ cells, rows, cols, marks, pointers = {} }: GridView): Scene {
   const bb = bounds()
-  const max = Math.max(1, ...cells.flat().map(v => v ?? 0))
+  const max = Math.max(1, ...cells.flat().map(v => (typeof v === 'number' ? v : 0)))
   const w = cols.length * (CW + CG) - CG, d = rows.length * (CW + CG) - CG
   bb.addBox(-16, -16, -20, w + 32, d + 32, 20)
   const at = (i: number) => i * (CW + CG)
@@ -198,7 +215,8 @@ function gridScene({ cells, rows, cols, marks, pointers = {} }: GridView): Scene
       {rows.map((l, r) => <Label key={`r${r}`} at={[w + 9, at(r) + CW / 2, 0]} className="idx dark">{l}</Label>)}
     </g>
   )
-  const height = (v: number | null) => (v === null ? 0 : 10 + (v / max) * 28) // thấp để khối phía trước không che số của khối phía sau
+  // Thấp để khối phía trước không che số của khối phía sau; ô ký hiệu (hậu, tường) cao cố định.
+  const height = (v: number | string | null) => (v === null ? 0 : typeof v === 'string' ? 24 : 10 + (v / max) * 28)
   const actors = cells.flatMap((row, r) => row.flatMap((v, c): Actor[] => {
     if (v === null) return []
     const h = height(v)
@@ -253,6 +271,12 @@ export default function Stage({ view }: { view: View }) {
   return (
     <svg className="iso block size-full overflow-visible" viewBox={viewBox} role="img" aria-label="Minh hoạ bước hiện tại">
       <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0 0 10 5 0 10Z" fill="#868990" />
+        </marker>
+        <marker id="arrow-on" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0 0 10 5 0 10Z" fill="#dd684f" />
+        </marker>
         <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="8" height="8" fill="#eac8bb" />
           <rect width="3.5" height="8" fill="#dd684f" />

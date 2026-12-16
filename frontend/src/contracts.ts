@@ -26,11 +26,14 @@ export const GraphView = z.object({
   pending: z.array(z.number()),
   pendingName: z.string(),
   pointers: z.record(z.string(), z.string()).optional(), // đỉnh → tên (u, nút)
+  directed: z.boolean().optional(), // vẽ mũi tên u → v
+  weights: z.array(z.number().nullable()).optional(), // trọng số theo thứ tự edges
+  edgeMarks: z.record(z.string(), Mark).optional(), // chỉ số cạnh → màu
 })
 
 export const GridView = z.object({
   type: z.literal('grid'),
-  cells: z.array(z.array(z.number().nullable())), // null = ô chưa tính
+  cells: z.array(z.array(z.union([z.number(), z.string()]).nullable())), // null = ô trống; chuỗi = ký hiệu (hậu, tường)
   rows: z.array(z.string()),
   cols: z.array(z.string()),
   marks: z.record(z.string(), Mark), // key "hàng,cột"

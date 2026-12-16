@@ -19,6 +19,7 @@ def test_every_lesson_is_consistent():
         steps = l["steps"]()
         assert steps, l["id"]
         assert all(s["line"] < len(l["code"]) for s in steps), l["id"]
+        assert all(isinstance(v, str) for s in steps for v in s["view"].get("pointers", {}).values()), l["id"]  # frontend chỉ nhận chuỗi
         if l["group"] == "Sắp xếp":
             a = steps[-1]["view"]["a"]
             assert a == sorted(a), l["id"]
@@ -103,6 +104,77 @@ def test_array_lessons(client):
     for data in ("5,2,8,1,9,3,7,4", "9,8,7,6,5", "4,4,1"):
         nums = sorted(map(int, data.split(",")))
         assert f"<b>{nums[(len(nums) + 1) // 2 - 1]}</b>" in get("quickselect", data=data)[-1]["text"], data
+
+
+def test_linked_list_lessons(client):
+    from backend.lessons import list_order
+    def order(view, head):
+        return [view["nodes"][i]["label"] for i in list_order([tuple(e) for e in view["edges"]], head)]
+    view = client.get("/api/lessons/linked-list", params={"data": "4,8,2"}).json()["steps"][-1]["view"]
+    assert order(view, 0) == ["4", "8", "5", "2"]  # chèn 5 sau nút thứ 2
+    view = client.get("/api/lessons/linked-list", params={"data": "4,8"}).json()["steps"][-1]["view"]
+    assert order(view, 0) == ["4", "8", "5"]  # chèn vào cuối
+    view = client.get("/api/lessons/reverse-list", params={"data": "1,2,3"}).json()["steps"][-1]["view"]
+    assert order(view, 2) == ["3", "2", "1"]
+    assert client.get("/api/lessons/fast-slow").json()["steps"][-1]["title"] == "Gặp nhau: có vòng!"
+
+
+def test_advanced_graph_lessons(client):
+    get = lambda lid: client.get(f"/api/lessons/{lid}").json()["steps"][-1]["view"]
+    topo = get("topo-sort")
+    pos = {v: i for i, v in enumerate(topo["visited"])}
+    assert len(pos) == len(topo["nodes"]) and all(pos[u] < pos[v] for u, v in topo["edges"])
+    dij = get("dijkstra")
+    assert [dij["pointers"][str(i)] for i in range(6)] == ["0", "3", "1", "8", "9", "12"]
+    mst = get("kruskal")
+    taken = [k for k, m in mst["edgeMarks"].items() if m == "ok"]
+    assert len(taken) == 5 and sum(mst["weights"][int(k)] for k in taken) == 12
+
+
+def test_hash_lessons(client):
+    get = lambda lid, **p: client.get(f"/api/lessons/{lid}", params=p).json()["steps"]
+    steps = get("hash-chaining", data="3,10,17,5", target=17)
+    assert steps[-1]["title"] == "Tìm thấy!" and steps[-2]["view"]["cells"][3][:3] == [3, 10, 17]  # cùng ô 3
+    assert get("hash-chaining", data="3,10", target=24)[-1]["title"] == "Không tìm thấy"
+    table = get("linear-probing", data="4,15,26", target=26)[-1]["view"]["cells"][0]
+    assert table[4:7] == [4, 15, 26]  # cùng h = 4, dò sang ô kế tiếp
+    assert get("linear-probing", data="4,15", target=5)[-1]["title"] == "Không tìm thấy"
+
+
+def test_tree_lessons(client):
+    get = lambda lid, **p: client.get(f"/api/lessons/{lid}", params=p).json()["steps"]
+    heap = [int(n["label"]) for n in get("binary-heap", data="3,1,8,5,9,2")[-1]["view"]["nodes"]]
+    assert all(heap[(i - 1) // 2] >= heap[i] for i in range(1, len(heap))) and heap[0] == 9
+    view = get("bst", data="50,30,70,20,40", target=40)[-1]["view"]
+    assert get("bst", data="50,30,70,20,40", target=40)[-1]["title"] == "Tìm thấy!"
+    xs = sorted(view["nodes"], key=lambda n: n["x"] - n["y"])  # trái → phải trên màn hình
+    assert [int(n["label"]) for n in xs] == [20, 30, 40, 50, 70]
+    assert get("bst", data="5,3", target=4)[-1]["title"] == "Không tìm thấy"
+    assert get("trie")[-1]["title"] == "Tìm thấy!"
+
+
+def test_backtracking_lessons(client):
+    get = lambda lid, **p: client.get(f"/api/lessons/{lid}", params=p).json()["steps"]
+    leaves = [s["title"] for s in get("subsets", data="1,2,3") if "→ {" in s["title"]]
+    assert len(leaves) == 8 and leaves[0].endswith("{1, 2, 3}") and leaves[-1].endswith("{}")
+    perms = [s["view"]["a"] for s in get("permutations", data="4,5,6") if s["title"].startswith("Hoán vị ")]
+    assert len(perms) == 6 and len({tuple(p) for p in perms}) == 6
+    board = get("n-queens")[-1]["view"]["cells"]
+    queens = [(r, c) for r, row in enumerate(board) for c, v in enumerate(row) if v == "Q"]
+    assert len(queens) == 4 and all(a[1] != b[1] and abs(a[0] - b[0]) != abs(a[1] - b[1]) for a in queens for b in queens if a < b)
+    last = get("maze")[-1]["view"]
+    path = sorted(((v, (r, c)) for r, row in enumerate(last["cells"]) for c, v in enumerate(row) if last["marks"].get(f"{r},{c}") == "ok"))
+    assert path[0][1] == (0, 0) and path[-1][1] == (4, 4)
+    assert all(abs(a[1][0] - b[1][0]) + abs(a[1][1] - b[1][1]) == 1 for a, b in zip(path, path[1:]))  # ô liền nhau
+
+
+def test_more_dp_lessons(client):
+    get = lambda lid, **p: client.get(f"/api/lessons/{lid}", params=p).json()["steps"]
+    assert get("knapsack")[-1]["view"]["cells"][-1][-1] == 7  # B + D
+    assert "<b>4</b>" in get("lis")[-1]["text"]
+    assert len(get("lis")[-2]["view"]["pointers"]) == 8  # mỗi ô có nhãn dp riêng, kể cả khi trùng giá trị
+    assert "<b>5</b>" in get("lis", data="1,2,3,4,5")[-1]["text"]
+    assert "<b>1</b>" in get("lis", data="5,4,3")[-1]["text"]
 
 
 def test_recursion_result():

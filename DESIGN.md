@@ -90,8 +90,8 @@ Tài liệu tương tác: `http://localhost:8765/docs` (FastAPI tự tạo).
 Step = { title, text (HTML), line (dòng giả mã, -1 = không), note?, quiz: {choices[]} | null, view }
 view = { type: 'bars', a: number[], marks: {chỉ_số: 'cur'|'swap'|'ok'|'sorted'|'dim'}, pointers?: {chỉ_số: 'lo, mid'…} }   // con trỏ vẽ thành nhãn có dây nối xuống ô
      | { type: 'bigo', n, focus, counts: [O(1), O(log n), O(n), O(n²)] }   // mỗi bước là một khối nhỏ; n ≤ 8 để O(n²) vừa khung (64 khối)
-     | { type: 'graph', nodes: [{label, x, y}], edges: [[u, v]], marks: {đỉnh: Mark}, visited[], pending[], pendingName, pointers? }
-     | { type: 'grid', cells: (number|null)[][], rows[], cols[], marks: {"hàng,cột": Mark}, pointers? }   // bảng quy hoạch động
+     | { type: 'graph', nodes: [{label, x, y}], edges: [[u, v]], marks: {đỉnh: Mark}, visited[], pending[], pendingName, pointers?, directed?, weights?, edgeMarks? }   // mũi tên, trọng số, màu từng cạnh
+     | { type: 'grid', cells: (number|string|null)[][], rows[], cols[], marks: {"hàng,cột": Mark}, pointers? }   // bảng quy hoạch động
 
 quiz: khoảng mỗi 4 bước hỏi "bước tiếp theo là gì?"; đáp án = tiêu đề bước sau, sinh lại ở backend khi chấm.
 
@@ -134,7 +134,10 @@ Mỗi giai đoạn xong khi `python -m pytest backend` (cần Postgres đang ch�
 | **6. Deploy** (đang làm) | ✅ Dockerfile, connection pool (psycopg_pool), mật khẩu DB qua `POSTGRES_PASSWORD`. `render.yaml` cho Render (web Docker + Postgres, gói free). Còn: đẩy lên GitHub và tạo Blueprint trên Render | Có link công khai chạy được |
 | **7. Quy hoạch động** ✅ | `view.type = 'grid'`, 4 bài nhóm "Quy hoạch động" | Đã xong |
 | **8. Thêm bài đợt 1** ✅ | 7 bài dùng hình cột; Big-O vẽ lại theo kiểu bệ + khối | Đã xong |
-| **9+. Thêm bài các đợt sau** | Mỗi đợt một nhóm chủ đề, nội dung tự viết | Mỗi bài có test kết quả cuối |
+| **9. Thêm bài đợt 2** ✅ | Danh sách liên kết (đơn, đảo ngược, nhanh–chậm), sắp xếp tô-pô, Dijkstra, Kruskal | Đã xong |
+| **10. Thêm bài đợt 3** ✅ | Bảng băm (nối chuỗi, dò tuyến tính), heap, BST, trie; `tree_layout` dùng chung để vẽ cây | Đã xong |
+| **11. Thêm bài đợt 4** ✅ | Quay lui (tập con, hoán vị, N quân hậu, mê cung), knapsack, LIS; ô bảng hiện được ký hiệu (Q, #) | Đã xong |
+| **12+. Thêm bài các đợt sau** | Mỗi đợt một nhóm chủ đề, nội dung tự viết | Mỗi bài có test kết quả cuối |
 
 ## 4. Chạy thử
 ```
