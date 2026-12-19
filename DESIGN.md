@@ -131,7 +131,7 @@ Mỗi giai đoạn xong khi `python -m pytest backend` (cần Postgres đang ch�
 | **3. Thêm bài** ✅ | Merge Sort, Quick Sort, Stack, Queue, đệ quy (dùng lại `view.type = 'bars'`) | Đã xong |
 | **4. Đồ thị và cây** ✅ | `view.type = 'graph'`, BFS, DFS, duyệt cây | Đã xong |
 | **5. Luyện tập** ✅ | Câu hỏi giữa các bước, `POST /api/answers` | Đã xong |
-| **6. Deploy** (đang làm) | ✅ Dockerfile, connection pool (psycopg_pool), mật khẩu DB qua `POSTGRES_PASSWORD`. `render.yaml` cho Render (web Docker + Postgres, gói free). Còn: đẩy lên GitHub và tạo Blueprint trên Render | Có link công khai chạy được |
+| **6. Deploy** ✅ | Dockerfile, connection pool (psycopg_pool), mật khẩu DB qua `POSTGRES_PASSWORD`. `render.yaml` cho Render (web Docker + Postgres, gói free), tự deploy khi đẩy lên `main` | https://algobuoc.onrender.com |
 | **7. Quy hoạch động** ✅ | `view.type = 'grid'`, 4 bài nhóm "Quy hoạch động" | Đã xong |
 | **8. Thêm bài đợt 1** ✅ | 7 bài dùng hình cột; Big-O vẽ lại theo kiểu bệ + khối | Đã xong |
 | **9. Thêm bài đợt 2** ✅ | Danh sách liên kết (đơn, đảo ngược, nhanh–chậm), sắp xếp tô-pô, Dijkstra, Kruskal | Đã xong |
