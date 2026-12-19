@@ -177,6 +177,21 @@ def test_more_dp_lessons(client):
     assert "<b>1</b>" in get("lis", data="5,4,3")[-1]["text"]
 
 
+def test_greedy_bit_and_graph_lessons(client):
+    from backend.lessons import count_bits, jump_game, single_number
+    get = lambda lid: client.get(f"/api/lessons/{lid}").json()["steps"]
+    assert "<b>4</b>" in get("activity-selection")[-1]["text"] and "A, C, D, F" in get("activity-selection")[-1]["text"]
+    assert jump_game()[-1]["title"] == "Tới được cuối!" and jump_game((3, 2, 1, 0, 4))[-1]["title"] == "Kẹt lại"
+    mst = get("prim")[-1]["view"]
+    assert len(mst["visited"]) == 6 and sum(mst["weights"][int(k)] for k, m in mst["edgeMarks"].items() if m == "ok") == 12  # như Kruskal
+    bf = get("bellman-ford")[-1]["view"]
+    assert [bf["pointers"][str(i)] for i in range(5)] == ["0", "3", "5", "4", "3"]
+    for n in (45, 1, 64, 99):
+        assert f"<b>{bin(n).count('1')}</b>" in count_bits(n)[-1]["text"], n
+    for data in ((4, 1, 2, 1, 2), (7, 3, 3), (9, 5, 9)):
+        assert single_number(data)[-1]["text"].startswith(f"Số không có cặp là <b>{[v for v in data if data.count(v) == 1][0]}</b>"), data
+
+
 def test_recursion_result():
     from backend.lessons import recursion
     assert recursion()[-1]["view"]["a"] == [120]

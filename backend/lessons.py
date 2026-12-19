@@ -1230,6 +1230,159 @@ def quickselect(data=SAMPLE):
     return s
 
 
+def activity_selection(acts=(("B", 2, 5), ("A", 1, 3), ("E", 5, 9), ("C", 4, 6), ("F", 8, 10), ("D", 6, 8))):
+    acts = sorted(acts, key=lambda t: t[2])
+    rows, cols = [f"{n} {a}–{b}" for n, a, b in acts], [str(t) for t in range(max(b for _, _, b in acts))]
+    cells = [[n if a <= t < b else None for t in range(len(cols))] for n, a, b in acts]
+    marks, picked, end = {}, [], 0
+
+    def st(title, text, line, ptr=None, note=None):
+        return grid_step(title, text, line, cells, rows, cols, dict(marks), note, ptr or {})
+
+    s = [st("Chọn nhiều hoạt động nhất", "Mỗi hàng là một hoạt động chiếm một khoảng giờ. Chọn được nhiều hoạt động nhất mà không cái nào trùng giờ. Mẹo tham lam: <b>xét theo giờ kết thúc sớm nhất</b>.", 1)]
+    for r, (n, a, b) in enumerate(acts):
+        row = {(r, t): "cur" for t in range(a, b)}
+        marks.update(row)
+        s.append(st(f"Xét {n} ({a}–{b})", f"{n} bắt đầu lúc {a}; hoạt động đã chọn gần nhất kết thúc lúc {end}.", 2, {(r, a): "xét"}))
+        if a >= end:
+            marks.update({k: "ok" for k in row})
+            picked.append(n)
+            end = b
+            s.append(st(f"Chọn {n}", f"Không trùng giờ: chọn {n}. Bây giờ phải chờ tới {b}.", 3))
+        else:
+            marks.update({k: "dim" for k in row})
+            s.append(st(f"Bỏ {n}", f"{n} bắt đầu trước {end}: trùng với hoạt động đã chọn.", 4))
+    s.append(st("Hoàn tất", f"Chọn được <b>{len(picked)}</b> hoạt động: {', '.join(picked)}. Sắp xếp O(n log n), duyệt O(n).", 5,
+                note="Kết thúc sớm nhất để lại nhiều thời gian nhất cho phần còn lại, nên lựa chọn tham lam này không bao giờ thua."))
+    return s
+
+
+def jump_game(data=(2, 3, 1, 1, 4)):
+    a, n, reach = list(data), len(data), 0
+    s = [step("Nhảy tới cuối mảng", "Đứng ở ô 0. Số trong ô i là bước nhảy xa nhất từ ô đó. Tới được ô cuối không? Tham lam: chỉ cần nhớ <b>ô xa nhất</b> tới được.", 0, a, ptr={"i": 0})]
+    for i in range(n):
+        if i > reach:
+            s.append(step("Kẹt lại", f"Ô {i} nằm sau ô xa nhất tới được ({reach}): không đi tiếp được.", 3, a, {**span(0, reach + 1, "sorted"), **span(reach + 1, n, "dim")}, ptr={"xa nhất": reach}))
+            return s
+        reach = max(reach, i + a[i])
+        s.append(step(f"Ô {i}: xa nhất = {reach}", f"Từ ô {i} nhảy tối đa {a[i]} ô, tới {i + a[i]}. Xa nhất đến giờ: {reach}.", 2, a,
+                      {**span(0, min(reach, n - 1) + 1, "sorted"), i: "cur"}, ptr={"i": i, "xa nhất": reach}))
+        if reach >= n - 1:
+            s.append(step("Tới được cuối!", f"Ô xa nhất ({reach}) đã chạm ô cuối ({n - 1}). Một lượt duyệt: O(n).", 4, a, {**span(0, n, "sorted"), n - 1: "ok"},
+                          "Không cần thử mọi cách nhảy: biết ô xa nhất là đủ, vì mọi ô trước nó đều tới được."))
+            return s
+    return s
+
+
+def prim():
+    nodes, edges, w = WGRAPH_NODES, WGRAPH_EDGES, WGRAPH_W
+    name = [l for l, _, _ in nodes]
+    tree, taken, total = [0], {}, 0
+
+    def crossing():
+        return [k for k, (u, v) in enumerate(edges) if (u in tree) != (v in tree)]
+
+    def st(title, text, line, cur=None, emarks=None, note=None):
+        frontier = sorted({x for k in crossing() for x in edges[k]} - set(tree))
+        return graph_step(title, text, line, nodes, edges, tree, frontier, "Đỉnh kề cây", cur, note, weights=w, edgeMarks={**taken, **(emarks or {})})
+
+    s = [st("Cây khung nhỏ nhất (Prim)", "Cùng bài toán với Kruskal nhưng mọc cây từ một đỉnh: bắt đầu từ <b>A</b>, mỗi bước lấy cạnh <b>ngắn nhất</b> nối cây với một đỉnh bên ngoài.", 1, 0)]
+    while len(tree) < len(nodes):
+        cross = crossing()
+        k = min(cross, key=lambda k: w[k])
+        u, v = edges[k]
+        new = v if u in tree else u
+        s.append(st(f"Cạnh ngắn nhất: {name[u]}–{name[v]} ({w[k]})", f"Có {len(cross)} cạnh nối cây với bên ngoài; {name[u]}–{name[v]} ngắn nhất.", 3,
+                    emarks={**{c: "swap" for c in cross}, k: "cur"}))
+        taken[k], total = "ok", total + w[k]
+        tree.append(new)
+        s.append(st(f"Thêm {name[new]} vào cây", f"Tổng độ dài đến giờ: {total}.", 4, new))
+    s.append(st("Hoàn tất", f"Lấy {len(nodes) - 1} cạnh, tổng độ dài <b>{total}</b>, giống Kruskal. Dùng hàng đợi ưu tiên: O(E log V).", 0,
+                note="Prim hợp với đồ thị dày (nhiều cạnh); Kruskal hợp với đồ thị thưa."))
+    return s
+
+
+def bellman_ford():
+    nodes = [("S", 0, 1), ("A", 1, 0), ("B", 1, 2), ("C", 2, 0), ("D", 2, 2)]
+    # Thứ tự cạnh cố ý "xấu" để cần nhiều vòng mới hội tụ.
+    edges = [(1, 3), (3, 4), (2, 1), (2, 4), (0, 1), (0, 2)]
+    w = [1, -1, -2, 4, 6, 5]
+    name = [l for l, _, _ in nodes]
+    INF = float("inf")
+    dist = [0] + [INF] * (len(nodes) - 1)
+
+    def st(title, text, line, emarks=None, note=None):
+        ptr = {i: ("∞" if d == INF else str(d)) for i, d in enumerate(dist)}
+        return graph_step(title, text, line, nodes, edges, [i for i, d in enumerate(dist) if d < INF], [], "", None, note,
+                          directed=True, weights=w, pointers=ptr, edgeMarks=emarks or {})
+
+    s = [st("Đường đi ngắn nhất có cạnh âm", "Có cạnh âm (B → A = −2, C → D = −1) nên Dijkstra không dùng được. Bellman–Ford: lặp lại việc <b>nới lỏng mọi cạnh</b>, tối đa V − 1 vòng.", 1)]
+    for rnd in range(1, len(nodes)):
+        changed = []
+        for k, (u, v) in enumerate(edges):
+            if dist[u] + w[k] < dist[v]:
+                dist[v] = dist[u] + w[k]
+                changed.append(k)
+                s.append(st(f"Vòng {rnd}: {name[u]} → {name[v]}", f"d[{name[u]}] + ({w[k]}) = {dist[v]} nhỏ hơn: cập nhật d[{name[v]}] = {dist[v]}.", 3, {k: "cur"}))
+        if not changed:
+            s.append(st(f"Vòng {rnd}: không đổi gì", "Một vòng trọn vẹn không cạnh nào nới lỏng được: khoảng cách đã đúng, dừng sớm.", 4))
+            break
+        s.append(st(f"Hết vòng {rnd}", f"Vòng này cập nhật {len(changed)} lần. Sau vòng k, mọi đường đi tối đa k cạnh đều đã đúng.", 2, {k: "ok" for k in changed}))
+    s.append(st("Hoàn tất", f"Khoảng cách từ S: {', '.join(f'{name[i]} = {dist[i]}' for i in range(len(nodes)))}. Tối đa (V − 1) × E phép nới lỏng: O(V × E).", 5,
+                note="Nếu vòng thứ V vẫn còn cạnh nới lỏng được thì đồ thị có chu trình âm: không có đường đi ngắn nhất."))
+    return s
+
+
+def bit_row(x, width):
+    return [(x >> b) & 1 for b in range(width - 1, -1, -1)]
+
+
+def count_bits(n=45):
+    width = n.bit_length()
+    cols = [str(1 << b) for b in range(width - 1, -1, -1)]
+    cells, rows, count = [bit_row(n, width)], [f"n = {n}"], 0
+
+    def st(title, text, line, marks=None, note=None):
+        return grid_step(title, text, line, cells, rows, cols, marks, note, {})
+
+    s = [st("Đếm số bit 1", f"{n} viết ở hệ nhị phân là <b>{n:b}</b>. Đếm số bit 1 mà không xét từng bit: mỗi lần <b>n & (n − 1)</b> xoá đúng bit 1 thấp nhất.", 0)]
+    while n:
+        low = (n & -n).bit_length() - 1
+        col = width - 1 - low
+        nxt = n & (n - 1)
+        count += 1
+        s.append(st(f"Bit 1 thấp nhất: {1 << low}", f"n − 1 = {n - 1} ({n - 1:0{width}b}) lật bit đó và mọi bit 0 phía sau.", 2, {(len(rows) - 1, col): "cur"}))
+        cells.append(bit_row(nxt, width))
+        rows.append(f"n = {nxt}")
+        s.append(st(f"n & (n − 1) = {nxt}", f"Bit {1 << low} đã bị xoá. Đếm = {count}.", 3, {(len(rows) - 2, col): "swap", (len(rows) - 1, col): "ok"}))
+        n = nxt
+    s.append(st("Hoàn tất", f"n về 0 sau <b>{count}</b> lần: có {count} bit 1. Số vòng lặp bằng số bit 1, không phải số bit.", 4,
+                {(len(rows) - 1, c): "dim" for c in range(width)}, "n & (n − 1) == 0 còn là cách kiểm tra n có phải luỹ thừa của 2 không."))
+    return s
+
+
+def single_number(data=(4, 1, 2, 1, 2)):
+    width = max(1, max(data).bit_length())
+    cols = [str(1 << b) for b in range(width - 1, -1, -1)]
+    x = 0
+    cells, rows = [bit_row(0, width)], ["x = 0"]
+
+    def st(title, text, line, marks=None, note=None):
+        return grid_step(title, text, line, cells, rows, cols, marks, note, {})
+
+    s = [st("Tìm số không có cặp", f"Mảng {', '.join(map(str, data))}: mọi số xuất hiện hai lần, trừ một số. Dùng <b>XOR</b> (⊕): a ⊕ a = 0 và a ⊕ 0 = a, nên các cặp tự triệt tiêu.", 1)]
+    for v in data:
+        prev, x = x, x ^ v
+        cells.append(bit_row(x, width))
+        rows.append(f"⊕ {v} = {x}")
+        r = len(rows) - 1
+        flipped = {(r, width - 1 - b): "swap" for b in range(width) if (prev ^ x) >> b & 1}
+        s.append(st(f"x ⊕ {v} = {x}", f"{prev:0{width}b} ⊕ {v:0{width}b} = {x:0{width}b}: bit nào của {v} là 1 thì lật bit đó của x.", 2, flipped or {(r, 0): "cur"}))
+    s.append(st("Kết quả", f"Số không có cặp là <b>{x}</b>. Một lượt duyệt O(n), không cần bảng băm: bộ nhớ O(1).", 3,
+                {(len(rows) - 1, c): "ok" for c in range(width)}, "XOR giao hoán: thứ tự các số không quan trọng, cặp nào cũng triệt tiêu."))
+    return s
+
+
 LESSONS = [
     {"id": "big-o", "group": "Nền tảng", "title": "Big-O Notation", "tag": "Khái niệm", "steps": big_o, "inputs": {}, "code": [
         "first(a):", "  return a[0]", "",
@@ -1310,6 +1463,12 @@ LESSONS = [
     {"id": "kruskal", "group": "Đồ thị và cây", "title": "Cây khung nhỏ nhất (Kruskal)", "tag": "Kruskal", "steps": kruskal, "inputs": {}, "code": [
         "kruskal(đồ thị):", "  mỗi đỉnh là một nhóm", "  for cạnh u–v theo độ dài tăng dần:", "    if find(u) ≠ find(v): lấy cạnh, union(u, v)",
         "    else: bỏ (sẽ tạo vòng)", "  return các cạnh đã lấy"]},
+    {"id": "prim", "group": "Đồ thị và cây", "title": "Cây khung nhỏ nhất (Prim)", "tag": "Prim", "steps": prim, "inputs": {}, "code": [
+        "prim(đồ thị):", "  cây = {s}", "  while cây chưa đủ V đỉnh:", "    lấy cạnh ngắn nhất nối cây với đỉnh v bên ngoài",
+        "    thêm v vào cây"]},
+    {"id": "bellman-ford", "group": "Đồ thị và cây", "title": "Đường đi ngắn nhất (Bellman–Ford)", "tag": "Bellman–Ford", "steps": bellman_ford, "inputs": {}, "code": [
+        "bellman_ford(đồ thị, s):", "  d[s] = 0, còn lại ∞", "  lặp V-1 vòng:", "    với mỗi cạnh u → v: d[v] = min(d[v], d[u] + w)",
+        "    vòng không đổi gì: dừng sớm", "  return d"]},
     {"id": "binary-heap", "group": "Cây", "title": "Đống nhị phân (heap)", "tag": "Heap", "steps": binary_heap, "inputs": {"data": [4, 9, 2, 7, 8, 1, 6]}, "code": [
         "thêm(x):", "  đặt x vào cuối mảng (lá mới)", "  i = vị trí của x", "  while i > 0 và a[cha(i)] < a[i]: đổi chỗ, i = cha(i)"]},
     {"id": "bst", "group": "Cây", "title": "Cây nhị phân tìm kiếm", "tag": "BST", "steps": bst, "inputs": {"data": [50, 30, 70, 20, 40, 60, 80, 35], "target": 35}, "code": [
@@ -1338,6 +1497,16 @@ LESSONS = [
         "place(r):", "  if r == n: xong", "  for mỗi cột c: if (r, c) bị ăn: bỏ qua", "    đặt hậu ở (r, c); if place(r+1): xong", "    gỡ hậu ở (r, c)   # quay lui"]},
     {"id": "maze", "group": "Quay lui", "title": "Tìm đường trong mê cung", "tag": "Mê cung", "steps": maze, "inputs": {}, "code": [
         "go(ô):", "  if ô là lối ra: xong", "  đánh dấu ô, thử phải, xuống, trái, lên", "  hết hướng: bỏ đánh dấu, quay lui", "  return đường đã đi"]},
+    {"id": "activity-selection", "group": "Tham lam", "title": "Chọn hoạt động", "tag": "Lịch hoạt động", "steps": activity_selection, "inputs": {}, "code": [
+        "select(hoạt động):", "  sắp xếp theo giờ kết thúc", "  for (đầu, cuối) theo thứ tự:", "    if đầu >= kết thúc gần nhất: chọn",
+        "    else: bỏ (trùng giờ)", "  return các hoạt động đã chọn"]},
+    {"id": "jump-game", "group": "Tham lam", "title": "Nhảy tới cuối mảng", "tag": "Jump game", "steps": jump_game, "inputs": {}, "code": [
+        "can_jump(a):", "  xa = 0", "  for i từ 0 đến n-1: xa = max(xa, i + a[i])", "    if i > xa: return không tới được",
+        "    if xa >= n-1: return tới được"]},
+    {"id": "count-bits", "group": "Thao tác bit", "title": "Đếm số bit 1", "tag": "n & (n-1)", "steps": count_bits, "inputs": {}, "code": [
+        "count_bits(n):", "  đếm = 0", "  while n > 0:", "    n = n & (n - 1); đếm = đếm + 1", "  return đếm"]},
+    {"id": "single-number", "group": "Thao tác bit", "title": "Số không có cặp (XOR)", "tag": "XOR", "steps": single_number, "inputs": {}, "code": [
+        "single(a):", "  x = 0", "  for v trong a: x = x ⊕ v", "  return x"]},
 ]
 BY_ID = {l["id"]: l for l in LESSONS}
 

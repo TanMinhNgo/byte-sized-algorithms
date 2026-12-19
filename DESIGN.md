@@ -18,7 +18,7 @@ Web học thuật toán bằng hình ảnh, đi từng bước. Lấy cảm hứ
 | F9 | Luyện tập: câu hỏi "bước tiếp theo là gì?" | 5 ✅ |
 | F10 | Quy hoạch động: Fibonacci ghi nhớ, đổi tiền, đường đi trên lưới, khoảng cách chỉnh sửa | 7 ✅ |
 | F11 | Mảng và chuỗi (hai con trỏ, cửa sổ trượt, tổng tiền tố, Kadane), Heap Sort, Counting Sort, Quickselect | 8 ✅ |
-| F12 | Phủ đủ các chủ đề như trang tham khảo (danh sách liên kết, bảng băm, heap, đồ thị nâng cao, tham lam, quay lui, bit…) | 9+ |
+| F12 | Phủ đủ các chủ đề như trang tham khảo (danh sách liên kết, bảng băm, heap, đồ thị nâng cao, tham lam, quay lui, bit…) | 9–12 ✅ |
 
 ### Phi chức năng
 - Frontend: React 19 + TypeScript + Vite + Tailwind CSS v4 (cùng stack với dự án system-design). Backend: Python + FastAPI. CSDL: PostgreSQL 16 trong Docker.
@@ -137,7 +137,8 @@ Mỗi giai đoạn xong khi `python -m pytest backend` (cần Postgres đang ch�
 | **9. Thêm bài đợt 2** ✅ | Danh sách liên kết (đơn, đảo ngược, nhanh–chậm), sắp xếp tô-pô, Dijkstra, Kruskal | Đã xong |
 | **10. Thêm bài đợt 3** ✅ | Bảng băm (nối chuỗi, dò tuyến tính), heap, BST, trie; `tree_layout` dùng chung để vẽ cây | Đã xong |
 | **11. Thêm bài đợt 4** ✅ | Quay lui (tập con, hoán vị, N quân hậu, mê cung), knapsack, LIS; ô bảng hiện được ký hiệu (Q, #) | Đã xong |
-| **12+. Thêm bài các đợt sau** | Mỗi đợt một nhóm chủ đề, nội dung tự viết | Mỗi bài có test kết quả cuối |
+| **12. Thêm bài đợt 5** ✅ | Tham lam (chọn hoạt động, nhảy tới cuối mảng), thao tác bit (đếm bit 1, XOR), Prim, Bellman–Ford | Đã xong |
+| **13+. Thêm bài các đợt sau** | Mỗi đợt một nhóm chủ đề, nội dung tự viết | Mỗi bài có test kết quả cuối |
 
 ## 4. Chạy thử
 ```
